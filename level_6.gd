@@ -2,47 +2,44 @@ extends Node2D
 
 const PLAYER_SPEED := 46.0
 const DODGE_SPEED := 210.0
-const PLAYER_MIN_Y := 220.0
-const PLAYER_MAX_Y := 370.0
-const FINISH_X := 1085.0
-const CAR_SPAWN_X := 1230.0
+# Lower edge of the divider in the original 1280 x 720 bridge texture.
+const DIVIDER_BOTTOM_PX := 354.0
+const PLAYER_FEET_Y := 29.0
+const LOWER_CURB_PX := 495.0
+const ROUTE_LENGTH := 2304.0
+const CAR_MARGIN := 80.0
 const TRAFFIC_SPEED := [280.0, 310.0, 350.0]
-const OUTER_LANES := [266.0, 397.0]
-const CENTER_LANE := 331.0
+const OUTER_LANES := [346.0, 422.0]
+const CENTER_LANE := 384.0
 const MIN_REACTION_TIME := 0.85
 const MAP_SCENE := "res://Global_Map.tscn"
 
-class TrafficCar extends Node2D:
-	var car_color := Color("d9574f")
-	var speed: float
+const CAR_TEXTURES: Array[Texture2D] = [
+	preload("res://textures/level 6/car_1.png"),
+	preload("res://textures/level 6/car_2.png"),
+	preload("res://textures/level 6/car_3.png"),
+	preload("res://textures/level 6/car_4.png"),
+	preload("res://textures/level 6/car_5.png"),
+	preload("res://textures/level 6/car_6.png"),
+	preload("res://textures/level 6/car_7.png"),
+	preload("res://textures/level 6/car_8.png"),
+	preload("res://textures/level 6/car_9.png"),
+]
 
-	func _draw() -> void:
-		# The broad silhouette keeps the car readable over the dark bridge art.
-		var body := PackedVector2Array([
-			Vector2(-56, -13), Vector2(-44, -22), Vector2(28, -22),
-			Vector2(48, -14), Vector2(56, -7), Vector2(56, 14),
-			Vector2(43, 20), Vector2(-45, 20), Vector2(-56, 12),
-		])
-		draw_colored_polygon(body, car_color)
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(-35, -17), Vector2(-24, -17), Vector2(-18, -4), Vector2(-39, -4),
-		]), Color("9fd0d0"))
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(-12, -17), Vector2(21, -17), Vector2(34, -5), Vector2(-10, -5),
-		]), Color("9fd0d0"))
-		draw_rect(Rect2(-39, 11, 22, 5), Color("252525"))
-		draw_rect(Rect2(22, 11, 22, 5), Color("252525"))
-		draw_circle(Vector2(-42, 3), 5, Color("ffd56a"))
-		draw_circle(Vector2(47, 3), 4, Color("ff756b"))
+class TrafficCar extends Sprite2D:
+	var speed: float
 
 
 @onready var player: CharacterBody2D = $Player
+@onready var start_x := player.position.x
+@onready var camera: Camera2D = $Camera2D
+@onready var bridge: Sprite2D = $Bridge
 @onready var player_sprite: AnimatedSprite2D = $Player/AnimatedSprite2D
 @onready var up_button: Button = $DodgeControls/Arrows/Up
 @onready var down_button: Button = $DodgeControls/Arrows/Down
 
 var _cars: Array[TrafficCar] = []
-var cars_spawned := 0
+var _traffic_waves := 0
 var _spawn_timer := 0.8
 var _game_over := false
 var _finished := false
@@ -52,7 +49,9 @@ var _result_layer: CanvasLayer
 
 
 func _ready() -> void:
-	$Player/CanvasLayer.hide()
+	get_viewport().size_changed.connect(_resize_bridge)
+	_resize_bridge()
+	$Player/CanvasLayer/Joystick.hide()
 	$Player/CanvasLayer/Joystick.set_process_input(false)
 	player.set_physics_process(false)
 	player.velocity = Vector2.ZERO
@@ -61,48 +60,76 @@ func _ready() -> void:
 	_build_hud()
 
 
+func _resize_bridge() -> void:
+	var view_size := get_viewport_rect().size
+	bridge.region_rect = Rect2(0, 0, (start_x + ROUTE_LENGTH + view_size.x) / bridge.scale.x, bridge.texture.get_height())
+
+
 func _process(delta: float) -> void:
+	if player.petting_pair.visible:
+		return
 	var vertical_input := Input.get_axis("ui_up", "ui_down")
 	if up_button.button_pressed or down_button.button_pressed:
 		vertical_input = float(down_button.button_pressed) - float(up_button.button_pressed)
 
-	player.position.x = minf(player.position.x + PLAYER_SPEED * delta, FINISH_X)
-	player.position.y = clampf(player.position.y + vertical_input * DODGE_SPEED * delta, PLAYER_MIN_Y, PLAYER_MAX_Y)
-	var percent := int((player.position.x / FINISH_X) * 100.0)
+	player.position.x = minf(player.position.x + PLAYER_SPEED * delta, start_x + ROUTE_LENGTH)
+	var min_y := bridge.position.y + DIVIDER_BOTTOM_PX * bridge.scale.y - PLAYER_FEET_Y
+	var max_y := bridge.position.y + LOWER_CURB_PX * bridge.scale.y - PLAYER_FEET_Y
+	player.position.y = clampf(player.position.y + vertical_input * DODGE_SPEED * delta, min_y, max_y)
+	player.z_index = floori(player.position.y + PLAYER_FEET_Y)
+	camera.position.x = maxf(0.0, player.position.x - get_viewport_rect().size.x * 0.25)
+	var percent := int((player.position.x - start_x) / ROUTE_LENGTH * 100.0)
 	if percent != _displayed_percent:
 		_displayed_percent = percent
 		_progress_label.text = "ДО ФИНИША: %d%%" % percent
 
 	_spawn_timer -= delta
 	if _spawn_timer <= 0.0:
-		_spawn_car()
-		_spawn_timer = GameState.DIFFICULTIES[GameState.difficulty].traffic_interval
+		_spawn_traffic_wave()
+		_spawn_timer = GameState.DIFFICULTIES[GameState.difficulty].traffic_interval * randf_range(0.80, 1.0)
 
 	_update_cars(delta)
-	if player.position.x >= FINISH_X:
+	if player.position.x >= start_x + ROUTE_LENGTH:
 		_show_result(true)
 
 
-func _spawn_car() -> void:
+func _spawn_traffic_wave() -> void:
 	var speed: float = TRAFFIC_SPEED[GameState.difficulty]
 	# Leave enough time after the car becomes visible to change lanes.
-	if (minf(CAR_SPAWN_X, get_viewport_rect().size.x) - player.position.x - 67.0) / (speed + PLAYER_SPEED) < MIN_REACTION_TIME:
+	var right_edge := camera.position.x + get_viewport_rect().size.x
+	if (right_edge - player.position.x - 67.0) / (speed + PLAYER_SPEED) < MIN_REACTION_TIME:
 		return
-	cars_spawned += 1
-	var lane: float = OUTER_LANES.pick_random()
-	if GameState.difficulty > 0 and cars_spawned % 3 == 0:
-		lane = CENTER_LANE
+	_traffic_waves += 1
+	var feet_y := player.position.y + PLAYER_FEET_Y
+	var lane := CENTER_LANE
+	for outer: float in OUTER_LANES:
+		if absf(feet_y - outer) < absf(feet_y - lane):
+			lane = outer
+	var spawn_x := right_edge + CAR_MARGIN
+	_add_car(spawn_x, lane, speed)
+
+	# Paired cars occupy adjacent lanes so the opposite outer lane stays open.
+	var pair_interval := 5 - GameState.difficulty
+	if _traffic_waves % pair_interval == 0:
+		var second_lane: float = OUTER_LANES.pick_random() if lane == CENTER_LANE else CENTER_LANE
+		_add_car(spawn_x, second_lane, speed)
+
+
+func _add_car(spawn_x: float, lane: float, speed: float) -> void:
 	var car := TrafficCar.new()
 	car.speed = speed
-	car.car_color = [Color("d9574f"), Color("4c9fd6"), Color("e1a941"), Color("72aa72")].pick_random()
-	car.position = Vector2(CAR_SPAWN_X, lane)
+	car.texture = CAR_TEXTURES.pick_random()
+	car.scale = Vector2.ONE * (112.0 / car.texture.get_width())
+	car.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	car.position = Vector2(spawn_x, lane)
+	car.z_index = floori(lane)
 	add_child(car)
 	_cars.append(car)
 
 
 func _update_cars(delta: float) -> void:
 	# Match each car against the player's body near the character's feet.
-	var player_center := player.position + Vector2(-16.0, 29.0)
+	var player_center := player.position + Vector2(-16.0, PLAYER_FEET_Y)
 	for index in range(_cars.size() - 1, -1, -1):
 		var car := _cars[index]
 		car.position.x -= car.speed * delta
@@ -111,7 +138,7 @@ func _update_cars(delta: float) -> void:
 			_show_result(false)
 			return
 
-		if car.position.x < -100.0:
+		if car.position.x < camera.position.x - CAR_MARGIN:
 			car.queue_free()
 			_cars.remove_at(index)
 
@@ -153,6 +180,7 @@ func _show_result(won: bool) -> void:
 	_game_over = not won
 	_finished = won
 	$DodgeControls.hide()
+	$Player/CanvasLayer.hide()
 	set_process(false)
 	GameSettings.vibrate_result(won)
 	player_sprite.stop()

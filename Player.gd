@@ -6,9 +6,43 @@ const SPEED = 150.0
 @onready var joystick = $CanvasLayer/Joystick
 @onready var interact_button: Button = $CanvasLayer/InteractButton
 @onready var player_collider: CollisionShape2D = $CollisionShape2D
+@onready var raccoon: Sprite2D = $Raccoon
+@onready var petting_pair: Sprite2D = $PettingPair
+@onready var pet_button: Button = $CanvasLayer/PetButton
 
 var last_direction := "down"
 var interaction_targets: Array[Area2D] = []
+
+
+func _ready() -> void:
+	pet_button.visible = GameState.has_raccoon_companion()
+
+
+func _on_pet_pressed() -> void:
+	if not raccoon.is_visible_in_tree() or petting_pair.visible:
+		return
+	pet_button.disabled = true
+	interact_button.disabled = true
+	velocity = Vector2.ZERO
+	petting_pair.flip_h = raccoon.global_position.x < player_collider.global_position.x
+	# Anchor the student's shoes in the shared frames at the player's feet.
+	var side := -1.0 if petting_pair.flip_h else 1.0
+	petting_pair.position = player_collider.position + Vector2(side * 17.0, -33.0)
+	petting_pair.frame = 0
+	petting_pair.show()
+	animated_sprite.hide()
+	raccoon.hide()
+	var strokes := create_tween()
+	for pose in [1, 2, 1, 2, 3, 0]:
+		strokes.tween_interval(0.2)
+		strokes.tween_callback(petting_pair.set_frame.bind(pose))
+	strokes.tween_interval(0.15)
+	await strokes.finished
+	petting_pair.hide()
+	raccoon.show()
+	animated_sprite.show()
+	pet_button.disabled = false
+	interact_button.disabled = false
 
 
 func add_interaction_target(target: Area2D) -> void:
@@ -38,6 +72,8 @@ func _on_interact_pressed() -> void:
 		closest.interact()
 
 func _physics_process(_delta):
+	if petting_pair.visible:
+		return
 	var direction = Vector2.ZERO
 	
 	if joystick:

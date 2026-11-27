@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://epx464xw07x0"]
 
+[ext_resource type="Texture2D" path="res://textures/BattleArena/enemies/students.png" id="enemy_sheet"]
 [ext_resource type="Texture2D" uid="uid://c47hep00iw8an" path="res://textures/level 7/breadge.jpg" id="1_2pghd"]
 [ext_resource type="Script" uid="uid://gmktqewtjcqf" path="res://battle_arena.gd" id="2_nak3m"]
 [ext_resource type="PackedScene" uid="uid://dab1liib0bdee" path="res://battle_cell.tscn" id="3_4ryn0"]
@@ -15,6 +16,7 @@ texture = ExtResource("1_2pghd")
 [node name="BattleArena" type="Node2D" parent="." unique_id=1966588315]
 position = Vector2(107, -33)
 script = ExtResource("2_nak3m")
+enemy_sheet = ExtResource("enemy_sheet")
 obstacles = Array[Vector2i]([Vector2i(3, 2), Vector2i(3, 3), Vector2i(3, 5)])
 
 [node name="InstructionLabel" type="Label" parent="BattleArena" unique_id=93401221]

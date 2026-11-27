@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="54" height="34" viewBox="0 0 54 34" shape-rendering="crispEdges">
+  <!-- Pool of shadow under the flared concrete base. -->
+  <path fill="#15131c" opacity=".56" d="M3 27h46v1h4v4h-3v1H8v-1H3z"/>
+  <path fill="#302e36" d="M2 22h3V10h2V6h40v2h2v12h2v4h2v5h-3v1H2z"/>
+  <path fill="#8e8478" d="M3 22h2v-4h2V10h40v9h2v4h2v3H3z"/>
+  <path fill="#6c655f" d="M5 21h2v-4h40v3h2v3H5z"/>
+  <path fill="#aaa093" d="M7 7h39v3H7z"/>
+  <path fill="#c1b29b" d="M8 7h14v1H8zm19 0h16v1H27z"/>
+  <!-- Bent lifting loops, partly embedded in the cap. -->
+  <path fill="#403c41" d="M12 7V3h1V2h5v1h1v4h-2V4h-3v3zm23 0V3h1V2h5v1h1v4h-2V4h-3v3z"/>
+  <path fill="#958478" d="M13 2h4v1h-4zm23 0h4v1h-4z"/>
+  <!-- Faded diagonal paint, interrupted by chips and aggregate. -->
+  <path fill="#474348" d="M8 11h38v6H8z"/>
+  <path fill="#ad8652" d="M10 11h6l-4 6H8v-3zm13 0h6l-4 6h-6zm13 0h6l-4 6h-6z"/>
+  <path fill="#91867a" d="M11 13h2v1h-2zm9 2h3v1h-3zm18-3h2v1h-2zm3 4h4v1h-4z"/>
+  <path fill="#514c50" d="M14 18h2v2h1v1h2v2h-1v-1h-2v-2h-2zm24 2h3v1h-3zm-30 3h2v1H8zm15-5h2v1h-2z"/>
+  <path fill="#a19789" d="M5 24h12v1H5zm18-3h3v1h-3zm8-2h2v1h-2zm5 5h11v1H36z"/>
+  <path fill="#5b5657" d="M3 26h46v2H3zm43-16h2v10h-2zm2 10h2v4h-2z"/>
+</svg>

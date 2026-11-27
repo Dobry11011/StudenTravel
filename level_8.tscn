@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://b60s86i56sjsq"]
 
+[ext_resource type="Texture2D" path="res://textures/BattleArena/enemies/street.png" id="enemy_sheet"]
 [ext_resource type="Texture2D" uid="uid://h0f28jml2bcu" path="res://textures/level 8/garazh.jpg" id="1_dfxo2"]
 [ext_resource type="Script" uid="uid://gmktqewtjcqf" path="res://battle_arena.gd" id="2_6p3fb"]
 [ext_resource type="PackedScene" uid="uid://dab1liib0bdee" path="res://battle_cell.tscn" id="3_n4tc2"]
@@ -15,6 +16,7 @@ texture = ExtResource("1_dfxo2")
 [node name="BattleArena" type="Node2D" parent="." unique_id=1966588315]
 position = Vector2(38, 14)
 script = ExtResource("2_6p3fb")
+enemy_sheet = ExtResource("enemy_sheet")
 obstacles = Array[Vector2i]([Vector2i(2, 2), Vector2i(2, 3), Vector2i(4, 3), Vector2i(4, 5)])
 reinforcement_threshold = 1
 

@@ -1,5 +1,11 @@
 extends Area2D
 
+enum Pose { IDLE, READY, GUARD, PUNCH, JAB, KICK, CROUCH, SWEEP, HIT, KNEEL, FALL, DOWN }
+const FALL_DURATION := 0.5
+const ENEMY_FRAME_SIZE := Vector2i(96, 144)
+@onready var sprite: Sprite2D = $Sprite2D
+var pose_tween: Tween
+
 @export_enum("player", "enemy") var team := "player"
 @export var cell := Vector2i.ZERO
 @export var max_hp := 100
@@ -24,6 +30,8 @@ var marked := false:
 var guarding := false:
 	set(value):
 		guarding = value
+		if is_node_ready() and hp > 0:
+			rest_pose()
 		queue_redraw()
 
 @onready var selected_marker: Polygon2D = $SelectedMarker
@@ -33,6 +41,7 @@ var guarding := false:
 var damage_tween: Tween
 
 func _ready() -> void:
+	sprite.flip_h = team == "enemy"
 	$TouchScreenButton.hide()
 	input_pickable = false
 	$CollisionShape2D.disabled = true
@@ -48,8 +57,79 @@ func _ready() -> void:
 	hp = max_hp
 	update_stats_label()
 
-	if team == "enemy":
-		$Sprite2D.modulate = Color("#d87882")
+func set_enemy_appearance(sheet: Texture2D, index: int) -> void:
+	var portrait := AtlasTexture.new()
+	portrait.atlas = sheet
+	portrait.region = Rect2i(Vector2i(index * ENEMY_FRAME_SIZE.x, 0), ENEMY_FRAME_SIZE)
+	sprite.hframes = 1
+	sprite.vframes = 1
+	sprite.texture = portrait
+	# The board stretches horizontally. Compensate so the figures keep their proportions.
+	sprite.scale = Vector2(0.22, 0.39)
+
+func set_pose(pose: Pose) -> void:
+	if team != "enemy":
+		sprite.frame = pose
+		return
+	var direction := -1.0 if sprite.flip_h else 1.0
+	match pose:
+		Pose.GUARD, Pose.CROUCH: sprite.rotation = -0.08 * direction
+		Pose.PUNCH, Pose.JAB, Pose.KICK, Pose.SWEEP: sprite.rotation = 0.20 * direction
+		Pose.HIT: sprite.rotation = -0.23 * direction
+		Pose.KNEEL, Pose.FALL, Pose.DOWN:
+			var stage := pose - Pose.KNEEL + 1
+			sprite.rotation = -0.5 * stage * direction
+			sprite.position.y = 5.0 * stage
+		_: sprite.rotation = 0.0
+
+func use_raccoon_appearance() -> void:
+	sprite.texture = preload("res://textures/raccoon/combat.png")
+	sprite.scale = Vector2(0.24, 0.42)
+	rest_pose()
+
+func face_unit(other: Area2D) -> void:
+	if other.position.x != position.x:
+		sprite.flip_h = other.position.x < position.x
+
+func reset_pose_tween() -> void:
+	if pose_tween:
+		pose_tween.kill()
+	sprite.position = Vector2.ZERO
+	pose_tween = create_tween()
+
+func play_strike(target: Area2D, move: String) -> void:
+	reset_pose_tween()
+	face_unit(target)
+	set_pose(Pose.CROUCH if move in ["push", "finisher"] else Pose.GUARD)
+	var reach := (target.position - position).limit_length(32.0)
+	pose_tween.tween_property(sprite, "position", -reach * 0.12, 0.08)
+	pose_tween.tween_property(sprite, "position", reach, 0.09)
+	await pose_tween.finished
+	match move:
+		"push": set_pose(Pose.KICK)
+		"finisher": set_pose(Pose.SWEEP)
+		"withdraw": set_pose(Pose.JAB)
+		_: set_pose(Pose.PUNCH)
+	pose_tween = create_tween()
+	pose_tween.tween_interval(0.13)
+	pose_tween.tween_property(sprite, "position", Vector2.ZERO, 0.11)
+	pose_tween.tween_callback(rest_pose)
+
+func rest_pose() -> void:
+	set_pose(Pose.GUARD if guarding else Pose.READY)
+
+func play_hit() -> void:
+	reset_pose_tween()
+	set_pose(Pose.HIT)
+	if hp > 0:
+		pose_tween.tween_interval(0.19)
+		pose_tween.tween_callback(rest_pose)
+	else:
+		for pose in [Pose.KNEEL, Pose.FALL, Pose.DOWN]:
+			pose_tween.tween_interval(0.10)
+			pose_tween.tween_callback(set_pose.bind(pose))
+		pose_tween.tween_interval(FALL_DURATION - 0.30)
+		pose_tween.tween_callback(hide)
 
 func _draw() -> void:
 	var bar := Rect2(-20, -30, 40, 5)
@@ -78,8 +158,7 @@ func take_damage(damage: int) -> void:
 		GameSettings.vibrate()
 	hp = maxi(hp - damage, 0)
 	update_stats_label()
-	if hp == 0:
-		visible = false
+	play_hit()
 
 func show_damage(damage: int) -> void:
 	if damage_tween != null and damage_tween.is_valid():

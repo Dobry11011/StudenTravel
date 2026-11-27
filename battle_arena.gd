@@ -8,6 +8,7 @@ extends Node2D
 @export var obstacles: Array[Vector2i] = []
 @export var reinforcement_threshold := 0
 @export var training_battle := false
+@export var enemy_sheet: Texture2D = preload("res://textures/BattleArena/enemies/tracksuits.png")
 @export var cell_spacing := Vector2(64, 64)
 
 var selected_unit: Area2D
@@ -17,6 +18,7 @@ var inspected_unit: Area2D
 enum Turn { PLAYER, AI }
 var current_turn := Turn.PLAYER
 var battle_finished := false
+var resolving_strike := false
 @onready var instruction_label: Label = $InstructionLabel
 @onready var result_layer: Control = $BattleResultLayer
 @onready var result_title: Label = $BattleResultLayer/ResultPanel/ResultTitle
@@ -71,6 +73,8 @@ func _ready() -> void:
 	$Units.scale = grid_scale
 	if use_template_layout:
 		normalize_from_templates()
+	if not training_battle and GameState.has_raccoon_companion():
+		defender.use_raccoon_appearance()
 
 	var hitbox := RectangleShape2D.new()
 	hitbox.size = cell_hitbox_size
@@ -83,7 +87,13 @@ func _ready() -> void:
 		cell.obstacle = cell.grid_position in obstacles
 		cell.set_highlighted(false)
 
+	var appearances := range(enemy_sheet.get_width() / preload("res://battle_unit.gd").ENEMY_FRAME_SIZE.x)
+	appearances.shuffle()
+	var enemy_index := 0
 	for unit in units:
+		if unit.team == "enemy":
+			unit.set_enemy_appearance(enemy_sheet, appearances[enemy_index % appearances.size()])
+			enemy_index += 1
 		if not training_battle and unit.team == "enemy":
 			unit.max_hp = maxi(1, roundi(unit.max_hp * balance.hp))
 			unit.attack = maxi(1, roundi(unit.attack * balance.attack))
@@ -183,7 +193,7 @@ func copy_template_children(template_node: Node, target_node: Node) -> void:
 			target_node2d.visible = template_node2d.visible
 
 func board_open() -> bool:
-	return current_turn == Turn.PLAYER and not battle_finished and not menu_panel.visible and not items_drawer.visible
+	return current_turn == Turn.PLAYER and not resolving_strike and not battle_finished and not menu_panel.visible and not items_drawer.visible
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not board_open() or event.device == InputEvent.DEVICE_ID_EMULATION:
@@ -223,7 +233,7 @@ func _on_unit_pressed(unit: Area2D) -> void:
 			use_item(unit)
 		return
 	if unit in attack_targets:
-		resolve_attack(unit)
+		await resolve_attack(unit)
 		return
 	hide_inspected_stats()
 	unit.set_stats_visible(true)
@@ -279,7 +289,7 @@ func select_unit(unit: Area2D, command := "attack") -> void:
 	var can_push := false
 	var can_withdraw := false
 	for enemy in units:
-		if enemy.team != "enemy" or not enemy.visible or not is_adjacent(unit.cell, enemy.cell):
+		if enemy.team != "enemy" or not enemy.visible or enemy.hp <= 0 or not is_adjacent(unit.cell, enemy.cell):
 			continue
 		can_attack = true
 		var destination: Vector2i = enemy.cell + (enemy.cell - unit.cell)
@@ -337,24 +347,33 @@ func attack_damage(actor: Area2D, target: Area2D, withdrawing: bool) -> int:
 func resolve_attack(target: Area2D) -> void:
 	var actor := selected_unit
 	var withdrawing := mode == "withdraw"
+	var finisher: bool = actor == striker and target.marked and not finisher_used
+	target.face_unit(actor)
 	if mode == "push":
 		var destination: Vector2i = target.cell + (target.cell - actor.cell)
 		var cell := get_cell_by_position(destination)
 		if unit_at(destination) or (cell and cell.entry):
 			return
+		resolving_strike = true
+		await actor.play_strike(target, "push")
 		if cell == null or cell.obstacle:
 			deal_damage(target, 12)
 		else:
+			target.play_hit()
 			place_unit(target, destination)
 	else:
+		resolving_strike = true
+		await actor.play_strike(target, "finisher" if finisher else mode)
 		var damage := attack_damage(actor, target, withdrawing)
-		if actor == striker and target.marked and not finisher_used:
+		if finisher:
 			finisher_used = true
 			for enemy in units:
 				enemy.marked = false
 		deal_damage(target, damage)
 	if actor == defender and not finisher_used:
 		target.marked = true
+	await get_tree().create_timer(0.24, false).timeout
+	resolving_strike = false
 	check_battle_result()
 	if battle_finished:
 		return
@@ -420,7 +439,7 @@ func end_player_turn() -> void:
 	for enemy in units:
 		if battle_finished:
 			return
-		if enemy.team == "enemy" and enemy.visible:
+		if enemy.team == "enemy" and enemy.visible and enemy.hp > 0:
 			await run_enemy_turn(enemy)
 	if battle_finished:
 		return
@@ -470,6 +489,8 @@ func run_enemy_turn(enemy: Area2D) -> void:
 			adjacent_target = defender
 			damage = ceili(damage / 2.0)
 			defender.guarding = false
+		adjacent_target.face_unit(enemy)
+		await enemy.play_strike(adjacent_target, "attack")
 		deal_damage(adjacent_target, damage)
 		instruction_label.text = "Противник наносит %d урона" % damage
 		check_battle_result()
@@ -584,13 +605,25 @@ func show_victory() -> void:
 		result_title.text = "ОБУЧЕНИЕ ПРОЙДЕНО"
 	else:
 		GameState.item_counts.assign(stock)
+		# A battle launched directly from the editor may bypass map selection.
+		var scene := get_tree().current_scene
+		if scene:
+			var level_id: Variant = preload("res://global_map.gd").LEVEL_SCENES.find_key(scene.scene_file_path)
+			if level_id != null:
+				GameState.current_level_name = level_id
+		var had_raccoon := GameState.has_raccoon_companion()
 		var coins := GameState.complete_current_level()
+		if not had_raccoon and GameState.has_raccoon_companion():
+			var meeting := result_title.get_parent().get_node_or_null("RaccoonMeeting") as Control
+			if meeting:
+				meeting.show()
 		result_title.text = "ПОБЕДА!"
 		if coins > 0:
 			result_title.text += "\n+%d монет" % coins
 	retry_button.visible = false
 	map_button.visible = true
 	result_back_button.visible = false
+	await get_tree().create_timer(preload("res://battle_unit.gd").FALL_DURATION, false).timeout
 	result_layer.visible = true
 
 func show_defeat() -> void:
@@ -601,6 +634,8 @@ func show_defeat() -> void:
 	retry_button.visible = true
 	map_button.visible = true
 	result_back_button.visible = defender.hp > 0 or striker.hp > 0
+	if not result_back_button.visible:
+		await get_tree().create_timer(preload("res://battle_unit.gd").FALL_DURATION, false).timeout
 	result_layer.visible = true
 
 func _on_retry_pressed() -> void:
@@ -616,7 +651,7 @@ func _on_result_back_pressed() -> void:
 	menu_panel.show()
 
 func _on_menu_pressed() -> void:
-	if not battle_finished and current_turn == Turn.PLAYER:
+	if not battle_finished and not resolving_strike and current_turn == Turn.PLAYER:
 		if mode != "retreat":
 			cancel_item_selection()
 		items_drawer.hide()
@@ -633,7 +668,7 @@ func _on_continue_pressed() -> void:
 	menu_panel.visible = false
 
 func _on_items_pressed() -> void:
-	if battle_finished or current_turn != Turn.PLAYER or mode == "retreat":
+	if resolving_strike or battle_finished or current_turn != Turn.PLAYER or mode == "retreat":
 		return
 	cancel_item_selection()
 	menu_panel.hide()
@@ -683,10 +718,11 @@ func use_item(target: Area2D) -> void:
 		"bomb":
 			deal_damage(target, 30)
 			for enemy in units:
-				if enemy.team == "enemy" and enemy.visible and is_adjacent(target.cell, enemy.cell):
+				if enemy.team == "enemy" and enemy.visible and enemy.hp > 0 and is_adjacent(target.cell, enemy.cell):
 					deal_damage(enemy, 15)
 		"brick":
 			target.stunned_turns = 1
+			target.play_hit()
 		"adrenaline":
 			target.actions_left += 1
 			target.used_adrenaline = true

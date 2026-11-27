@@ -1,6 +1,9 @@
 [gd_scene format=3 uid="uid://dsdq81px4guol"]
 
 [ext_resource type="Script" uid="uid://cbvgj3r34c2kj" path="res://Player.gd" id="1_rv870"]
+[ext_resource type="Script" path="res://raccoon_follower.gd" id="raccoon_script"]
+[ext_resource type="Texture2D" path="res://textures/raccoon/walk.png" id="raccoon_walk"]
+[ext_resource type="Texture2D" path="res://textures/raccoon/petting.png" id="petting_pair"]
 [ext_resource type="Texture2D" uid="uid://ne8vmg183bxe" path="res://textures/Player/Idle_Down/image-Photoroom (3)_57.png" id="2_5ncpa"]
 [ext_resource type="Texture2D" uid="uid://c780jfl858c2w" path="res://textures/Player/Idle_Down/image-Photoroom (3)_59.png" id="3_wi0c6"]
 [ext_resource type="Texture2D" uid="uid://dchsqw7eslpjl" path="res://textures/Player/Idle_Down/image-Photoroom (3)_61.png" id="4_hp6x6"]
@@ -174,7 +177,39 @@ position = Vector2(-16, 38.666668)
 scale = Vector2(0.10000001, 0.10000001)
 shape = SubResource("RectangleShape2D_l0ba5")
 
+[node name="Raccoon" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+scale = Vector2(0.23, 0.306667)
+texture = ExtResource("raccoon_walk")
+offset = Vector2(0, -67)
+hframes = 4
+vframes = 4
+frame = 12
+script = ExtResource("raccoon_script")
+
+[node name="PettingPair" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+texture = ExtResource("petting_pair")
+scale = Vector2(0.66, 0.88)
+hframes = 2
+vframes = 2
+
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1832085086]
+
+[node name="PetButton" type="Button" parent="CanvasLayer"]
+visible = false
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -310.0
+offset_top = -174.0
+offset_right = -32.0
+offset_bottom = -116.0
+focus_mode = 0
+text = "Погладить енота"
 
 [node name="InteractButton" type="Button" parent="CanvasLayer"]
 anchor_left = 1.0
@@ -211,3 +246,4 @@ texture = ExtResource("15_j5n4i")
 texture = ExtResource("16_634y6")
 
 [connection signal="pressed" from="CanvasLayer/InteractButton" to="." method="_on_interact_pressed"]
+[connection signal="pressed" from="CanvasLayer/PetButton" to="." method="_on_pet_pressed"]

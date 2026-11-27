@@ -8,9 +8,15 @@
 script = ExtResource("4_traffic")
 
 [node name="Bridge" type="Sprite2D" parent="." unique_id=85929219]
-position = Vector2(576, 324)
+centered = false
+texture_repeat = 3
+region_enabled = true
+region_rect = Rect2(0, 0, 3840, 720)
 scale = Vector2(0.9, 0.9)
 texture = ExtResource("1_3qnwk")
+
+[node name="Camera2D" type="Camera2D" parent="."]
+anchor_mode = 0
 
 [node name="Player" parent="." unique_id=502446375 instance=ExtResource("2_bkkis")]
 position = Vector2(30, 351)

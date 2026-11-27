@@ -1,6 +1,8 @@
 extends Area2D
 
 
+const ROADBLOCK_TEXTURE := preload("res://textures/BattleArena/roadblock.svg")
+
 @export var grid_position := Vector2i.ZERO
 @onready var tile: Polygon2D = $Tile
 @onready var hitbox: CollisionShape2D = $CollisionShape2D
@@ -22,12 +24,13 @@ func _ready() -> void:
 	input_pickable = false
 	# The arena hit-tests this rectangle in canvas space.
 	hitbox.disabled = true
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tile.show_behind_parent = true
 	tile.color = normal_color
 
 func set_highlighted(value: bool) -> void:
 	if obstacle:
-		tile.color = Color("#21263291")
+		tile.color = normal_color
 	elif entry:
 		tile.color = Color("#d796303f")
 	else:
@@ -36,16 +39,7 @@ func set_highlighted(value: bool) -> void:
 
 func _draw() -> void:
 	if obstacle:
-		# Concrete roadblock with feet and a striped reflective face.
-		draw_rect(Rect2(-24, 9, 48, 7), Color("#1c1c25"))
-		draw_rect(Rect2(-21, 4, 8, 10), Color("#878386"))
-		draw_rect(Rect2(13, 4, 8, 10), Color("#878386"))
-		draw_rect(Rect2(-24, -13, 48, 19), Color("#42424d"))
-		draw_rect(Rect2(-24, -14, 48, 3), Color("#c4b9a0"))
-		for x in [-19, -5, 9]:
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(x, -9), Vector2(x + 8, -9), Vector2(x + 3, 1), Vector2(x - 5, 1)
-			]), Color("#d1a347"))
+		draw_texture(ROADBLOCK_TEXTURE, -ROADBLOCK_TEXTURE.get_size() * 0.5)
 	elif entry:
 		draw_rect(Rect2(-27, -26, 54, 52), Color("#e8aa4b"), false, 2)
 		var direction := 1 if grid_position.x == 0 else -1

@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://bqg1gbn285exc"]
 
 [ext_resource type="Script" uid="uid://caa1fcc0640mk" path="res://battle_unit.gd" id="1_unit"]
-[ext_resource type="Texture2D" uid="uid://ne8vmg183bxe" path="res://textures/Player/Idle_Down/image-Photoroom (3)_57.png" id="2_player"]
+[ext_resource type="Texture2D" uid="uid://d27t5kw0ae5nf" path="res://textures/Player/combat.png" id="2_player"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_unit"]
 size = Vector2(46, 46)
@@ -15,8 +15,11 @@ script = ExtResource("1_unit")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=899633486]
 z_index = 2
-scale = Vector2(0.3, 0.3)
+texture_filter = 1
+scale = Vector2(0.14, 0.2)
 texture = ExtResource("2_player")
+hframes = 4
+vframes = 3
 
 [node name="SelectedMarker" type="Polygon2D" parent="." unique_id=1649596105]
 z_index = 1

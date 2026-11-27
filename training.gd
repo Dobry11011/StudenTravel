@@ -142,6 +142,8 @@ func _refresh() -> void:
 		pointer.size = rect.size
 
 func _open_guide() -> void:
+	if resolving_strike:
+		return
 	guide.open_book(_guided())
 	_refresh()
 
@@ -175,7 +177,7 @@ func _record(target: CanvasItem) -> void:
 
 func _on_unit_pressed(unit: Area2D) -> void:
 	if board_open() and _allowed(unit):
-		super(unit)
+		await super(unit)
 		_record(unit)
 
 func _on_cell_pressed(cell: Area2D) -> void:

@@ -162,6 +162,9 @@ func _notification(what: int) -> void:
 		if what == NOTIFICATION_WM_CLOSE_REQUEST:
 			get_tree().quit()
 
+func has_raccoon_companion() -> bool:
+	return FIRST_BATTLE_LEVEL in completed_levels
+
 func is_level_unlocked(level_name_on_map: String) -> bool:
 	if level_name_on_map == FIRST_BATTLE_LEVEL and TRAINING_LEVEL not in completed_levels:
 		return false

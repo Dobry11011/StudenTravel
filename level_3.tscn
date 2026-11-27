@@ -6,7 +6,13 @@
 [ext_resource type="PackedScene" uid="uid://dab1liib0bdee" path="res://battle_cell.tscn" id="4_fmu3g"]
 [ext_resource type="PackedScene" uid="uid://bqg1gbn285exc" path="res://battle_unit.tscn" id="5_7ds5r"]
 [ext_resource type="Script" uid="uid://caa1fcc0640mk" path="res://battle_unit.gd" id="5_fmu3g"]
-[ext_resource type="Texture2D" uid="uid://ne8vmg183bxe" path="res://textures/Player/Idle_Down/image-Photoroom (3)_57.png" id="6_7ds5r"]
+[ext_resource type="Texture2D" uid="uid://d27t5kw0ae5nf" path="res://textures/Player/combat.png" id="6_7ds5r"]
+
+[ext_resource type="Texture2D" path="res://textures/raccoon/walk.png" id="raccoon_walk"]
+
+[sub_resource type="AtlasTexture" id="raccoon_portrait"]
+atlas = ExtResource("raccoon_walk")
+region = Rect2(0, 408, 144, 136)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_cell"]
 size = Vector2(62, 62)
@@ -229,6 +235,27 @@ offset_bottom = 75.0
 theme_override_font_sizes/font_size = 32
 text = "ПОБЕДА!"
 horizontal_alignment = 1
+
+[node name="RaccoonMeeting" type="HBoxContainer" parent="BattleArena/BattleResultLayer/ResultPanel"]
+visible = false
+offset_left = 12.0
+offset_top = 104.0
+offset_right = 418.0
+offset_bottom = 172.0
+alignment = 1
+mouse_filter = 2
+
+[node name="Portrait" type="TextureRect" parent="BattleArena/BattleResultLayer/ResultPanel/RaccoonMeeting"]
+custom_minimum_size = Vector2(64, 64)
+texture_filter = 1
+texture = SubResource("raccoon_portrait")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="Message" type="Label" parent="BattleArena/BattleResultLayer/ResultPanel/RaccoonMeeting"]
+theme_override_font_sizes/font_size = 16
+text = "Енотик теперь с тобой!"
 
 [node name="RetryButton" type="Button" parent="BattleArena/BattleResultLayer/ResultPanel" unique_id=93401226]
 layout_mode = 0
@@ -624,8 +651,11 @@ attack = 20
 
 [node name="Sprite2D" type="Sprite2D" parent="BattleArena/Units/Player1" unique_id=899633486]
 z_index = 2
-scale = Vector2(0.3, 0.3)
+texture_filter = 1
+scale = Vector2(0.14, 0.2)
 texture = ExtResource("6_7ds5r")
+hframes = 4
+vframes = 3
 
 [node name="SelectedMarker" type="Polygon2D" parent="BattleArena/Units/Player1" unique_id=1649596105]
 z_index = 1
