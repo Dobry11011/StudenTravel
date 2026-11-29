@@ -631,13 +631,14 @@ attack = 16
 
 [node name="Enemy5" parent="BattleArena/Units" instance=ExtResource("4_h6j53")]
 dialogue_name = "Барабанщик"
+enemy_style = 2
 visible = false
 position = Vector2(762, 497)
 scale = Vector2(0.9, 0.9)
 team = "enemy"
 cell = Vector2i(7, 7)
 reinforcement = true
-max_hp = 60
+max_hp = 125
 attack = 24
 
 [connection signal="pressed" from="BattleArena/BattleResultLayer/ResultPanel/BackButton" to="BattleArena" method="_on_result_back_pressed"]

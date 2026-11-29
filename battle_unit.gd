@@ -1,6 +1,7 @@
 extends Area2D
 
 enum Pose { IDLE, READY, GUARD, PUNCH, JAB, KICK, CROUCH, SWEEP, HIT, KNEEL, FALL, DOWN }
+enum EnemyStyle { STANDARD, SWEEPER, DRUMMER }
 const FALL_DURATION := 0.5
 const ENEMY_FRAME_SIZE := Vector2i(96, 144)
 @onready var sprite: Sprite2D = $Sprite2D
@@ -12,6 +13,9 @@ var pose_tween: Tween
 @export var max_hp := 100
 @export var attack := 10
 @export var reinforcement := false
+@export var enemy_style := EnemyStyle.STANDARD
+var threatened_cells: Array[Vector2i] = []
+var drumroll_next := true
 var hp: int:
 	set(value):
 		hp = value
@@ -117,7 +121,15 @@ func play_strike(target: Area2D, move: String) -> void:
 	pose_tween.tween_callback(rest_pose)
 
 func rest_pose() -> void:
-	set_pose(Pose.GUARD if guarding else Pose.READY)
+	if not threatened_cells.is_empty():
+		set_pose(Pose.CROUCH)
+	else:
+		set_pose(Pose.GUARD if guarding else Pose.READY)
+
+func ability_name() -> String:
+	if enemy_style == EnemyStyle.DRUMMER and drumroll_next:
+		return "Дробь"
+	return "Размах"
 
 func play_hit() -> void:
 	reset_pose_tween()
@@ -142,6 +154,14 @@ func _draw() -> void:
 	draw_rect(bar.grow(1), Color("#222237"))
 	bar.size.x *= clampf(float(hp) / max_hp, 0.0, 1.0)
 	draw_rect(bar, tint)
+	if enemy_style == EnemyStyle.DRUMMER:
+		var crown := PackedVector2Array([
+			Vector2(-9, -42), Vector2(-4, -38), Vector2(0, -45), Vector2(4, -38),
+			Vector2(9, -42), Vector2(7, -34), Vector2(-7, -34),
+		])
+		draw_colored_polygon(crown, Color("#ffcf56"))
+	if not threatened_cells.is_empty():
+		draw_circle(Vector2(-25, -28), 5, Color("#ff633f"))
 	if guarding or marked:
 		draw_circle(Vector2(25, -28), 4, Color("#84ecca") if guarding else Color("#ffce5c"))
 

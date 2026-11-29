@@ -140,5 +140,4 @@ shape = SubResource("RectangleShape2D_joesn")
 [node name="WalkTutorial" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("walk_tutorial")]
 player = NodePath("../Player")
 exit_zone = NodePath("../Exit")
-approach_hint = "Выйди на улицу через дверь внизу холла."
 exit_hint = "Нажми «Взаимодействовать», чтобы выйти на улицу."

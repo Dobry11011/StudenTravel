@@ -591,6 +591,7 @@ attack = 32
 
 [node name="Enemy1" parent="BattleArena/Units" unique_id=1520870055 instance=ExtResource("4_12rt6")]
 dialogue_name = "Мостовик"
+enemy_style = 1
 position = Vector2(582, 204)
 scale = Vector2(0.85, 0.85)
 team = "enemy"

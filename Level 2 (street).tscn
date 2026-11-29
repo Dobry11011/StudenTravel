@@ -5,6 +5,7 @@
 [ext_resource type="Script" uid="uid://dib2sonyuld06" path="res://prepod.gd" id="3_0mof4"]
 [ext_resource type="Script" path="res://level_exit.gd" id="3_wxrun"]
 [ext_resource type="Script" uid="uid://b5s5hm8oef4mg" path="res://prepod_2.gd" id="4_wxrun"]
+[ext_resource type="Texture2D" path="res://textures/BattleArena/enemies/staff.png" id="lecturer"]
 [ext_resource type="Texture2D" path="res://textures/campus_npcs.png" id="faculty"]
 [ext_resource type="Script" uid="uid://duaiutyqa831y" path="res://man_1.gd" id="5_0mof4"]
 [ext_resource type="Script" uid="uid://dlt58myrr3dg6" path="res://man_2.gd" id="5_7n5ai"]
@@ -27,6 +28,7 @@ size = Vector2(67, 57)
 [node name="Level 2" type="Node2D" unique_id=509715879]
 
 [node name="Street" type="Sprite2D" parent="." unique_id=1817294477]
+z_index = -2
 position = Vector2(576, 324)
 scale = Vector2(0.9, 0.9)
 texture = ExtResource("1_tiort")
@@ -82,12 +84,12 @@ shape = SubResource("RectangleShape2D_l0ba5")
 script = ExtResource("3_0mof4")
 speakers = PackedStringArray("Доцент")
 
-[node name="Lecturer" type="Sprite2D" parent="prepod"]
+[node name="Lecturer" type="Sprite2D" parent="prepod" groups=["walking_npcs"]]
 position = Vector2(219, 202)
-texture = ExtResource("faculty")
+texture = ExtResource("lecturer")
 region_enabled = true
-region_rect = Rect2(160, 0, 40, 64)
-scale = Vector2(0.9, 0.9)
+region_rect = Rect2(96, 0, 96, 144)
+scale = Vector2(0.4, 0.4)
 
 [node name="Label" type="Label" parent="prepod" unique_id=1635386606]
 offset_left = 179.0
@@ -103,7 +105,7 @@ shape = SubResource("RectangleShape2D_0pcn7")
 script = ExtResource("4_wxrun")
 speakers = PackedStringArray("Хореограф")
 
-[node name="Lecturer" type="Sprite2D" parent="prepod2"]
+[node name="Lecturer" type="Sprite2D" parent="prepod2" groups=["walking_npcs"]]
 position = Vector2(925, 203)
 texture = ExtResource("faculty")
 region_enabled = true
@@ -164,5 +166,4 @@ existing_actor = true
 [node name="WalkTutorial" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("walk_tutorial")]
 player = NodePath("../Player")
 exit_zone = NodePath("../exit 3")
-approach_hint = "Обойди фонтан и выйди через южные ворота."
 exit_hint = "Нажми «Взаимодействовать», чтобы перейти на карту."

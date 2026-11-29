@@ -36,6 +36,7 @@ text = "ВЫХОД"
 layer = 2
 
 [node name="HUD" type="Panel" parent="Overlay"]
+visible = false
 anchor_left = 0.08
 anchor_right = 0.70
 offset_top = 16.0

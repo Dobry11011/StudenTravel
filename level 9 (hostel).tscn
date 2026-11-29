@@ -12,6 +12,7 @@ size = Vector2(100, 21)
 [node name="Level 9 (hostel)" type="Node2D" unique_id=205565167]
 
 [node name="Hostel" type="Sprite2D" parent="." unique_id=1275315210]
+z_index = -2
 position = Vector2(576, 324)
 scale = Vector2(0.9, 0.675)
 texture = ExtResource("1_r6ba8")
@@ -49,5 +50,4 @@ role = "board"
 [node name="WalkTutorial" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("walk_tutorial")]
 player = NodePath("../Player")
 exit_zone = NodePath("../EXIT GLOBAL")
-approach_hint = "Дойди до освещённого входа в общежитие."
 exit_hint = "Нажми «Взаимодействовать», чтобы завершить локацию."

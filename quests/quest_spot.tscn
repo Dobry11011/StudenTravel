@@ -26,7 +26,7 @@ position = Vector2(0, -3)
 rotation = 1.5707963
 shape = SubResource("Footprint")
 
-[node name="Actor" type="Sprite2D" parent="."]
+[node name="Actor" type="Sprite2D" parent="." groups=["walking_npcs"]]
 position = Vector2(0, -26)
 texture_filter = 2
 texture = ExtResource("2")

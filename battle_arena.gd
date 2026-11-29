@@ -1,5 +1,7 @@
 extends Node2D
 
+const BattleUnit := preload("res://battle_unit.gd")
+
 @export var grid_position := Vector2(-350.4, 76.6)
 @export var grid_scale := Vector2(1.6387, 0.9258)
 @export var cell_hitbox_size := Vector2(60, 60)
@@ -71,6 +73,7 @@ func _ready() -> void:
 	$Cells.scale = grid_scale
 	$Units.position = grid_position
 	$Units.scale = grid_scale
+	$Units.y_sort_enabled = true
 	if use_template_layout:
 		normalize_from_templates()
 	if not training_battle and GameState.has_raccoon_companion():
@@ -252,7 +255,11 @@ func _on_unit_pressed(unit: Area2D) -> void:
 		select_unit(unit)
 	elif unit.team == "enemy":
 		var opponent: String = unit.dialogue_name if unit.dialogue_name != "" else "Противник"
+		if unit.enemy_style == BattleUnit.EnemyStyle.DRUMMER:
+			opponent = "Босс · " + opponent
 		instruction_label.text = "%s · %d/%d HP · атака %d" % [opponent, unit.hp, unit.max_hp, unit.attack]
+		if unit.enemy_style != BattleUnit.EnemyStyle.STANDARD:
+			instruction_label.text += "\nСледующий приём · " + unit.ability_name()
 
 func _on_cell_pressed(cell: Area2D) -> void:
 	if not board_open() or selected_unit == null or cell not in highlighted_cells:
@@ -266,6 +273,7 @@ func _on_cell_pressed(cell: Area2D) -> void:
 		select_unit(actor)
 
 func place_unit(unit: Area2D, destination: Vector2i) -> void:
+	cancel_windup(unit)
 	unit.cell = destination
 	align_unit_to_cell(unit)
 	if defender.guarding and not is_adjacent(defender.cell, striker.cell):
@@ -403,6 +411,8 @@ func resolve_attack(target: Area2D) -> void:
 func deal_damage(target: Area2D, damage: int) -> void:
 	target.show_damage(damage)
 	target.take_damage(damage)
+	if target.hp == 0:
+		cancel_windup(target)
 
 func clear_selection() -> void:
 	for cell in highlighted_cells:
@@ -488,7 +498,15 @@ func run_enemy_turn(enemy: Area2D) -> void:
 		await get_tree().create_timer(0.45, false).timeout
 		return
 
+	if not enemy.threatened_cells.is_empty():
+		await resolve_windup(enemy)
+		return
 	var adjacent_target := choose_adjacent_player(enemy)
+	var target := adjacent_target if adjacent_target != null else choose_best_player_target(enemy)
+	if target == null:
+		return
+	if prepare_windup(enemy, target):
+		return
 	if adjacent_target != null:
 		enemy.set_attackable(true)
 		await get_tree().create_timer(0.25, false).timeout
@@ -496,10 +514,9 @@ func run_enemy_turn(enemy: Area2D) -> void:
 		if battle_finished:
 			return
 		var damage: int = enemy.attack
-		if adjacent_target == striker and defender.guarding and defender.hp > 0 and is_adjacent(defender.cell, striker.cell):
+		if intercept_with_cover(adjacent_target):
 			adjacent_target = defender
 			damage = ceili(damage / 2.0)
-			defender.guarding = false
 		adjacent_target.face_unit(enemy)
 		await enemy.play_strike(adjacent_target, "attack")
 		deal_damage(adjacent_target, damage)
@@ -508,16 +525,78 @@ func run_enemy_turn(enemy: Area2D) -> void:
 		await get_tree().create_timer(0.45, false).timeout
 		return
 
-	var target := choose_best_player_target(enemy)
-	if target == null:
-		return
-
 	var next_cell := choose_best_move_cell(enemy, target)
 	if next_cell != null:
 		enemy.cell = next_cell.grid_position
 		enemy.global_position = next_cell.global_position
 		instruction_label.text = "%s перемещается" % enemy.name
+		prepare_windup(enemy, target)
 	await get_tree().create_timer(0.35, false).timeout
+
+func intercept_with_cover(target: Area2D) -> bool:
+	if target == striker and defender.guarding and defender.hp > 0 and is_adjacent(defender.cell, striker.cell):
+		defender.guarding = false
+		return true
+	return false
+
+func prepare_windup(enemy: BattleUnit, target: Area2D) -> bool:
+	if enemy.enemy_style == BattleUnit.EnemyStyle.STANDARD:
+		return false
+	var offset: Vector2i = target.cell - enemy.cell
+	var pattern: Array[Vector2i] = []
+	if enemy.enemy_style == BattleUnit.EnemyStyle.DRUMMER and enemy.drumroll_next:
+		if maxi(absi(offset.x), absi(offset.y)) > 3:
+			return false
+		for step: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+			pattern.append(target.cell + step)
+	else:
+		if not is_adjacent(enemy.cell, target.cell):
+			return false
+		var forward := Vector2i(signi(offset.x), 0) if offset.x != 0 else Vector2i(0, signi(offset.y))
+		var side := Vector2i(-forward.y, forward.x)
+		var front := enemy.cell + forward
+		pattern.assign([front, front - side, front + side])
+	for pos in pattern:
+		var cell := get_cell_by_position(pos)
+		if cell != null and pos != enemy.cell and not cell.obstacle and not cell.entry:
+			enemy.threatened_cells.append(pos)
+			cell.threat_count += 1
+	enemy.face_unit(target)
+	enemy.rest_pose()
+	enemy.queue_redraw()
+	return true
+
+func cancel_windup(enemy: BattleUnit) -> void:
+	if enemy.threatened_cells.is_empty():
+		return
+	for pos in enemy.threatened_cells:
+		get_cell_by_position(pos).threat_count -= 1
+	enemy.threatened_cells.clear()
+	if enemy.hp > 0:
+		enemy.rest_pose()
+	enemy.queue_redraw()
+
+func resolve_windup(enemy: BattleUnit) -> void:
+	var area := enemy.threatened_cells.duplicate()
+	var damage := enemy.attack
+	if enemy.enemy_style == BattleUnit.EnemyStyle.SWEEPER or not enemy.drumroll_next:
+		damage = roundi(damage * 1.5)
+	instruction_label.text = "%s · %s!" % [enemy.dialogue_name, enemy.ability_name()]
+	await enemy.play_strike(get_cell_by_position(area[0]), "finisher")
+	cancel_windup(enemy)
+	if enemy.enemy_style == BattleUnit.EnemyStyle.DRUMMER:
+		enemy.drumroll_next = not enemy.drumroll_next
+	for pos in area:
+		get_cell_by_position(pos).flash_impact()
+		var victim := unit_at(pos)
+		if victim == null:
+			continue
+		if intercept_with_cover(victim):
+			deal_damage(defender, ceili(damage / 2.0))
+		else:
+			deal_damage(victim, damage)
+	check_battle_result()
+	await get_tree().create_timer(0.45, false).timeout
 
 func choose_adjacent_player(enemy: Area2D) -> Area2D:
 	var best_target: Area2D
@@ -740,6 +819,7 @@ func use_item(target: Area2D) -> void:
 					deal_damage(enemy, 15)
 		"brick":
 			target.stunned_turns = 1
+			cancel_windup(target)
 			target.play_hit()
 		"adrenaline":
 			target.actions_left += 1
@@ -874,5 +954,14 @@ func update_turn_label() -> void:
 		instruction_label.text = "Ход противника"
 		return
 	instruction_label.text = "Твой ход · действий %d" % remaining_actions()
+	for unit in units:
+		if not unit.visible or unit.hp <= 0:
+			continue
+		if not unit.threatened_cells.is_empty():
+			instruction_label.text += "\n%s готовит «%s»" % [unit.dialogue_name, unit.ability_name()]
+			instruction_label.text += "\nКресты под ударом. Туда можно толкнуть врага!"
+			return
+		if unit.enemy_style == BattleUnit.EnemyStyle.DRUMMER:
+			instruction_label.text += "\nБосс · Барабанщик"
 	if not reserves.is_empty():
 		instruction_label.text += "\nЯнтарные клетки · вход подкрепления"

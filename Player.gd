@@ -91,8 +91,16 @@ func _physics_process(_delta):
 		play_idle_animation()
 
 	move_and_slide()
+	_update_npc_depth()
 	if not interaction_targets.is_empty():
 		interact_button.text = _closest_target().interaction_prompt()
+
+func _update_npc_depth() -> void:
+	var feet_y := player_collider.global_position.y
+	for npc: Sprite2D in get_tree().get_nodes_in_group("walking_npcs"):
+		var npc_feet_y := npc.to_global(npc.get_rect().end).y
+		npc.z_index = -1 if feet_y >= npc_feet_y else 1
+
 
 func choose_animation(dir: Vector2):
 	if abs(dir.x) > abs(dir.y):

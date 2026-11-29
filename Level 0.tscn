@@ -17,6 +17,7 @@ radius = 32.0
 [node name="Level 0" type="Node2D" unique_id=1037804807]
 
 [node name="1" type="Sprite2D" parent="." unique_id=997454279]
+z_index = -2
 position = Vector2(576, 324)
 texture = ExtResource("1_yaehf")
 
@@ -117,7 +118,7 @@ reach = Vector2(348, 38)
 
 [node name="LeftThird" parent="." instance=ExtResource("conversation")]
 position = Vector2(398, 360)
-speakers = PackedStringArray("Федя", "Мила", "Даня")
+speakers = PackedStringArray("Федя", "Мила")
 meeting_place = "Третий ряд у окна"
 reach = Vector2(348, 38)
 
@@ -166,5 +167,4 @@ reach = Vector2(348, 38)
 [node name="WalkTutorial" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("walk_tutorial")]
 player = NodePath("../Player")
 exit_zone = NodePath("../Exit")
-approach_hint = "Веди героя джойстиком к двери справа от доски."
 exit_hint = "Нажми «Взаимодействовать», чтобы выйти в коридор."

@@ -15,6 +15,7 @@ size = Vector2(1117, 53)
 [node name="Level 4 (public garden)" type="Node2D" unique_id=1042612935]
 
 [node name="PublicGarden" type="Sprite2D" parent="." unique_id=42674014]
+z_index = -2
 position = Vector2(576, 324)
 scale = Vector2(0.9, 0.9)
 texture = ExtResource("1_up4eu")
@@ -86,5 +87,4 @@ reach = Vector2(120, 95)
 [node name="WalkTutorial" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("walk_tutorial")]
 player = NodePath("../Player")
 exit_zone = NodePath("../Exit 2")
-approach_hint = "Выход из сквера — у лестницы внизу."
 exit_hint = "Осмотри урны или нажми «Взаимодействовать», чтобы уйти."
