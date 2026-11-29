@@ -1,5 +1,6 @@
 extends Control
 
+var creator_switch_count := 0
 var was_paused: bool
 
 @onready var volume_slider: HSlider = %VolumeSlider
@@ -27,6 +28,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_volume_changed(value: float) -> void:
 	GameSettings.volume_percent = roundi(value)
+	if GameSettings.volume_percent != 67:
+		creator_switch_count = 0
 	GameSettings.apply_volume()
 	volume_value.text = "%d%%" % GameSettings.volume_percent
 	GameSettings.save()
@@ -37,6 +40,10 @@ func _on_vibration_toggled(enabled: bool) -> void:
 	GameSettings.save()
 
 func _on_joke_toggled(enabled: bool) -> void:
+	if not GameSettings.creator_unlocked and GameSettings.volume_percent == 67 and GameSettings.joke_enabled and not enabled:
+		creator_switch_count += 1
+		if creator_switch_count == 5:
+			GameSettings.creator_unlocked = true
 	GameSettings.joke_enabled = enabled
 	_update_joke_text()
 	GameSettings.save()

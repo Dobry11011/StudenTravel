@@ -5,6 +5,7 @@ const SECTION := "settings"
 
 var volume_percent := 100
 var vibration_enabled := true
+var creator_unlocked := false
 var joke_enabled := false
 
 func _ready() -> void:
@@ -12,6 +13,7 @@ func _ready() -> void:
 	if config.load(CONFIG_PATH) == OK:
 		volume_percent = clampi(int(config.get_value(SECTION, "volume_percent", 100)), 0, 100)
 		vibration_enabled = bool(config.get_value(SECTION, "vibration_enabled", true))
+		creator_unlocked = bool(config.get_value(SECTION, "creator_unlocked", false))
 		joke_enabled = bool(config.get_value(SECTION, "joke_enabled", false))
 	apply_volume()
 
@@ -32,6 +34,7 @@ func save() -> void:
 	var config := ConfigFile.new()
 	config.set_value(SECTION, "volume_percent", volume_percent)
 	config.set_value(SECTION, "vibration_enabled", vibration_enabled)
+	config.set_value(SECTION, "creator_unlocked", creator_unlocked)
 	config.set_value(SECTION, "joke_enabled", joke_enabled)
 	var result := config.save(CONFIG_PATH)
 	if result != OK:

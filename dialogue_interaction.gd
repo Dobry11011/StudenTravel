@@ -1,4 +1,4 @@
-extends "res://interaction_area.gd"
+extends "res://dialogues/conversation_area.gd"
 
 @export var phrases: Array[String] = []
 
@@ -11,13 +11,13 @@ var display_version := 0
 func _on_interaction_body_entered(body: Node2D) -> void:
 	if speak_on_approach:
 		if body.has_method("add_interaction_target"):
-			interact()
-	else:
+			_show_phrase()
+	if not speak_on_approach or not speakers.is_empty():
 		super._on_interaction_body_entered(body)
 
 
 func _on_interaction_body_exited(body: Node2D) -> void:
-	if not speak_on_approach:
+	if not speak_on_approach or not speakers.is_empty():
 		super._on_interaction_body_exited(body)
 	if body.has_method("remove_interaction_target"):
 		dialogue_label.hide()
@@ -25,6 +25,13 @@ func _on_interaction_body_exited(body: Node2D) -> void:
 
 
 func interact() -> void:
+	if speakers.is_empty():
+		_show_phrase()
+	else:
+		super.interact()
+
+
+func _show_phrase() -> void:
 	if phrases.is_empty():
 		return
 	dialogue_label.text = phrases.pick_random()

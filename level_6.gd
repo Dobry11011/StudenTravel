@@ -14,20 +14,62 @@ const CENTER_LANE := 384.0
 const MIN_REACTION_TIME := 0.85
 const MAP_SCENE := "res://Global_Map.tscn"
 
-const CAR_TEXTURES: Array[Texture2D] = [
+const TAXI := preload("res://textures/level 6/car_6.png")
+const PATROL := preload("res://textures/level 6/car_7.png")
+const COIN := preload("res://textures/currency_coin.png")
+const SIREN := preload("res://bridge_siren.wav")
+const CIVILIAN_TEXTURES: Array[Texture2D] = [
 	preload("res://textures/level 6/car_1.png"),
 	preload("res://textures/level 6/car_2.png"),
 	preload("res://textures/level 6/car_3.png"),
 	preload("res://textures/level 6/car_4.png"),
 	preload("res://textures/level 6/car_5.png"),
-	preload("res://textures/level 6/car_6.png"),
-	preload("res://textures/level 6/car_7.png"),
 	preload("res://textures/level 6/car_8.png"),
 	preload("res://textures/level 6/car_9.png"),
 ]
 
 class TrafficCar extends Sprite2D:
 	var speed: float
+
+	var destination_y: float
+	var signal_time := 0.0
+	var changing_lane := false
+
+	func signal_turn(target: float, warning: float) -> void:
+		destination_y = target
+		signal_time = warning
+		changing_lane = true
+		queue_redraw()
+
+	func advance(delta: float) -> void:
+		position.x -= speed * delta
+		if changing_lane:
+			signal_time -= delta
+			if signal_time <= 0.0:
+				position.y = move_toward(position.y, destination_y, 85.0 * delta)
+				z_index = floori(position.y)
+				changing_lane = not is_equal_approx(position.y, destination_y)
+			queue_redraw()
+
+	func _draw() -> void:
+		if changing_lane:
+			# Keep the arrow readable at game scale, above the front indicator.
+			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE / scale)
+			var lamp := Vector2(-45, -7)
+			var direction := signf(destination_y - position.y)
+			var color := Color("#ffcc49") if cos(signal_time * 16.0) > 0.0 else Color("#ad6416")
+			draw_circle(lamp, 4, color)
+			var tip := Vector2(-45, -26)
+			draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 6 * direction),
+				tip + Vector2(-7, -5 * direction), tip + Vector2(7, -5 * direction)]), color)
+
+	func touches_feet(feet: Vector2) -> bool:
+		# Sample the narrow support area between the shoes in world coordinates.
+		for dx: float in [-4.0, 0.0, 4.0]:
+			var point := to_local(feet + Vector2(dx, 0.0))
+			if get_rect().has_point(point) and is_pixel_opaque(point):
+				return true
+		return false
 
 
 @onready var player: CharacterBody2D = $Player
@@ -46,6 +88,13 @@ var _finished := false
 var _progress_label: Label
 var _displayed_percent := 0
 var _result_layer: CanvasLayer
+var _coins: Array[Sprite2D] = []
+var _collected := 0
+var _coin_label := Label.new()
+var _hint := Label.new()
+var _siren := AudioStreamPlayer.new()
+var _finale_started := false
+var _patrol_delay := -1.0
 
 
 func _ready() -> void:
@@ -55,6 +104,9 @@ func _ready() -> void:
 	$Player/CanvasLayer/Joystick.set_process_input(false)
 	player.set_physics_process(false)
 	player.velocity = Vector2.ZERO
+	_siren.stream = SIREN
+	_siren.volume_db = -10.0
+	add_child(_siren)
 	player_sprite.play("walk_side")
 	player_sprite.flip_h = false
 	_build_hud()
@@ -81,14 +133,19 @@ func _process(delta: float) -> void:
 	var percent := int((player.position.x - start_x) / ROUTE_LENGTH * 100.0)
 	if percent != _displayed_percent:
 		_displayed_percent = percent
-		_progress_label.text = "ДО ФИНИША: %d%%" % percent
+		_progress_label.text = "ДО ФИНИША: %d%%" % (100 - percent)
 
 	_spawn_timer -= delta
-	if _spawn_timer <= 0.0:
+	if percent >= 90:
+		_update_finale(delta)
+	elif percent < 84 and _spawn_timer <= 0.0:
 		_spawn_traffic_wave()
 		_spawn_timer = GameState.DIFFICULTIES[GameState.difficulty].traffic_interval * randf_range(0.80, 1.0)
 
 	_update_cars(delta)
+	if _game_over:
+		return
+	_update_coins()
 	if player.position.x >= start_x + ROUTE_LENGTH:
 		_show_result(true)
 
@@ -106,25 +163,38 @@ func _spawn_traffic_wave() -> void:
 		if absf(feet_y - outer) < absf(feet_y - lane):
 			lane = outer
 	var spawn_x := right_edge + CAR_MARGIN
-	_add_car(spawn_x, lane, speed)
+	var time_to_approach := (right_edge - player.position.x - 67.0) / (speed + PLAYER_SPEED)
+	if _traffic_waves % 4 == 2 and time_to_approach >= 1.55:
+		var taxi := _add_car(spawn_x, lane, speed, TAXI)
+		var destination: float = OUTER_LANES.pick_random() if lane == CENTER_LANE else CENTER_LANE
+		taxi.signal_turn(destination, CAR_MARGIN / speed + 0.8)
+		return
+
+	_add_car(spawn_x, lane, speed, CIVILIAN_TEXTURES.pick_random())
+	if _traffic_waves % 3 == 1:
+		# Reach the coin just after this car has passed its lane.
+		var encounter_time := (spawn_x - player.position.x + 16.0) / (speed + PLAYER_SPEED)
+		var coin_x := player.position.x - 16.0 + PLAYER_SPEED * (encounter_time + 0.65)
+		_add_coin(coin_x, lane)
 
 	# Paired cars occupy adjacent lanes so the opposite outer lane stays open.
 	var pair_interval := 5 - GameState.difficulty
 	if _traffic_waves % pair_interval == 0:
 		var second_lane: float = OUTER_LANES.pick_random() if lane == CENTER_LANE else CENTER_LANE
-		_add_car(spawn_x, second_lane, speed)
+		_add_car(spawn_x, second_lane, speed, CIVILIAN_TEXTURES.pick_random())
 
 
-func _add_car(spawn_x: float, lane: float, speed: float) -> void:
+func _add_car(spawn_x: float, lane: float, speed: float, model: Texture2D) -> TrafficCar:
 	var car := TrafficCar.new()
 	car.speed = speed
-	car.texture = CAR_TEXTURES.pick_random()
+	car.texture = model
 	car.scale = Vector2.ONE * (112.0 / car.texture.get_width())
 	car.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	car.position = Vector2(spawn_x, lane)
 	car.z_index = floori(lane)
 	add_child(car)
 	_cars.append(car)
+	return car
 
 
 func _update_cars(delta: float) -> void:
@@ -132,15 +202,54 @@ func _update_cars(delta: float) -> void:
 	var player_center := player.position + Vector2(-16.0, PLAYER_FEET_Y)
 	for index in range(_cars.size() - 1, -1, -1):
 		var car := _cars[index]
-		car.position.x -= car.speed * delta
-		var separation := player_center - car.position
-		if absf(separation.x) < 67.0 and absf(separation.y) < 38.0:
+		car.advance(delta)
+		if car.touches_feet(player_center):
 			_show_result(false)
 			return
 
 		if car.position.x < camera.position.x - CAR_MARGIN:
 			car.queue_free()
 			_cars.remove_at(index)
+
+
+func _add_coin(x: float, lane: float) -> void:
+	var coin := Sprite2D.new()
+	coin.texture = COIN
+	coin.scale = Vector2.ONE * (22.0 / COIN.get_width())
+	coin.position = Vector2(x, lane)
+	coin.z_index = 1
+	add_child(coin)
+	_coins.append(coin)
+
+
+func _update_coins() -> void:
+	var feet := player.position + Vector2(-16.0, PLAYER_FEET_Y)
+	for i in range(_coins.size() - 1, -1, -1):
+		var coin := _coins[i]
+		if feet.distance_squared_to(coin.position) <= 16.0 * 16.0:
+			_collected += 1
+			_coin_label.text = "Монеты: %d" % _collected
+		elif coin.position.x >= feet.x - 18.0:
+			continue
+		coin.queue_free()
+		_coins.remove_at(i)
+
+
+func _update_finale(delta: float) -> void:
+	var right_edge := camera.position.x + get_viewport_rect().size.x
+	if not _finale_started:
+		_finale_started = true
+		_hint.text = "Сирена! Освободи среднюю полосу!"
+		_siren.play()
+		var speed: float = TRAFFIC_SPEED[GameState.difficulty]
+		var lead := _add_car(right_edge + CAR_MARGIN, CENTER_LANE, speed, CIVILIAN_TEXTURES.pick_random())
+		lead.signal_turn(OUTER_LANES.pick_random(), CAR_MARGIN / speed + 0.8)
+		_patrol_delay = 1.5
+	elif _patrol_delay >= 0.0:
+		_patrol_delay -= delta
+		if _patrol_delay <= 0.0:
+			_add_car(right_edge + CAR_MARGIN, CENTER_LANE, 560.0, PATROL)
+			_patrol_delay = -1.0
 
 
 func _build_hud() -> void:
@@ -156,15 +265,17 @@ func _build_hud() -> void:
 	_progress_label.position = Vector2(24, 18)
 	_progress_label.add_theme_font_size_override("font_size", 24)
 	_progress_label.add_theme_color_override("font_color", Color.WHITE)
-	_progress_label.text = "ДО ФИНИША: 0%"
+	_progress_label.text = "ДО ФИНИША: 100%"
 	hud.add_child(_with_shadow(_progress_label))
 
-	var help := Label.new()
-	help.position = Vector2(24, 52)
-	help.add_theme_font_size_override("font_size", 17)
-	help.add_theme_color_override("font_color", Color("fff0c5"))
-	help.text = "Удерживай ↑ или ↓, чтобы уклониться"
-	hud.add_child(_with_shadow(help))
+	_coin_label.position = Vector2(24, 79)
+	_coin_label.text = "Монеты: 0"
+	hud.add_child(_with_shadow(_coin_label))
+	_hint.position = Vector2(24, 52)
+	_hint.add_theme_font_size_override("font_size", 17)
+	_hint.add_theme_color_override("font_color", Color("fff0c5"))
+	_hint.text = "Герой сам идёт вправо. Удерживай ↑ или ↓, чтобы уклониться."
+	hud.add_child(_with_shadow(_hint))
 
 
 func _with_shadow(label: Label) -> Label:
@@ -177,6 +288,7 @@ func _with_shadow(label: Label) -> Label:
 func _show_result(won: bool) -> void:
 	if _game_over or _finished:
 		return
+	_siren.stop()
 	_game_over = not won
 	_finished = won
 	$DodgeControls.hide()
@@ -185,6 +297,7 @@ func _show_result(won: bool) -> void:
 	GameSettings.vibrate_result(won)
 	player_sprite.stop()
 	if won:
+		GameState.money += _collected
 		GameState.complete_current_level()
 
 	_result_layer = CanvasLayer.new()
@@ -212,7 +325,7 @@ func _show_result(won: bool) -> void:
 	contents.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "Отлично, путь свободен." if won else "Попробуй ещё раз и уворачивайся от машин."
+	subtitle.text = "Монеты за переход: +%d" % _collected if won else "Попробуй ещё раз и уворачивайся от машин."
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contents.add_child(subtitle)

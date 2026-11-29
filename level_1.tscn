@@ -117,6 +117,7 @@ offset_bottom = 106.0
 
 [node name="BOG" type="Area2D" parent="." unique_id=345972499]
 script = ExtResource("7_1pe0h")
+speakers = PackedStringArray("Памятник в холле")
 
 [node name="BOG" type="CollisionShape2D" parent="BOG" unique_id=1571953885]
 position = Vector2(576.5, 141)
@@ -139,8 +140,5 @@ shape = SubResource("RectangleShape2D_joesn")
 [node name="WalkTutorial" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("walk_tutorial")]
 player = NodePath("../Player")
 exit_zone = NodePath("../Exit")
-waypoints = PackedVector2Array(52, 415, 310, 415, 328, 478, 576, 478)
-waypoint_hints = PackedStringArray("Иди вниз до метки, затем поверни направо.", "Пройди направо по проходу до следующей метки.", "Спустись в нижний коридор.", "Иди направо по нижнему коридору к выходу.")
-waypoint_radius = 7.0
-approach_hint = "Подойди к выходу у нижней стены."
-exit_hint = "Нажми «Взаимодействовать» справа внизу, чтобы выйти на улицу."
+approach_hint = "Выйди на улицу через дверь внизу холла."
+exit_hint = "Нажми «Взаимодействовать», чтобы выйти на улицу."

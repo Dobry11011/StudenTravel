@@ -32,7 +32,8 @@ func _build_chooser() -> void:
 func _show_slots() -> void:
 	_clear_content()
 	_add_title("Выберите сохранение")
-	for slot in range(1, 4):
+	var last_slot := GameState.CREATOR_SLOT if GameSettings.creator_unlocked else 3
+	for slot in range(1, last_slot + 1):
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		chooser_content.add_child(row)
@@ -44,6 +45,8 @@ func _show_slots() -> void:
 			select_button.text = "Ячейка %d  ·  Продолжить" % slot
 		else:
 			select_button.text = "Ячейка %d  ·  Новая игра" % slot
+		if slot == GameState.CREATOR_SLOT:
+			select_button.text = "Ячейка 4  ·  Режим создателя"
 		select_button.pressed.connect(_on_slot_selected.bind(slot))
 		row.add_child(select_button)
 		if has_save:
@@ -74,6 +77,10 @@ func _delete_slot(slot: int) -> void:
 
 func _on_slot_selected(slot: int) -> void:
 	selected_slot = slot
+	if slot == GameState.CREATOR_SLOT and not GameState.slot_exists(slot):
+		GameState.start_new_game(slot, 1)
+		get_tree().change_scene_to_file("res://Global_Map.tscn")
+		return
 	if GameState.slot_exists(slot):
 		GameState.load_slot(slot)
 		get_tree().change_scene_to_file("res://Global_Map.tscn")

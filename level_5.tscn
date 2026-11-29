@@ -587,6 +587,7 @@ max_hp = 85
 attack = 32
 
 [node name="Enemy1" parent="BattleArena/Units" unique_id=1520870055 instance=ExtResource("4_qhsfq")]
+dialogue_name = "Лаборант"
 position = Vector2(665, 204)
 scale = Vector2(0.9, 0.9)
 team = "enemy"
@@ -595,6 +596,7 @@ max_hp = 64
 attack = 14
 
 [node name="Enemy2" parent="BattleArena/Units" unique_id=1492892780 instance=ExtResource("4_qhsfq")]
+dialogue_name = "Ассистент"
 position = Vector2(732, 204)
 scale = Vector2(0.9, 0.9)
 team = "enemy"
@@ -603,6 +605,7 @@ max_hp = 48
 attack = 20
 
 [node name="Enemy3" parent="BattleArena/Units" unique_id=1091376053 instance=ExtResource("4_qhsfq")]
+dialogue_name = "Методист"
 position = Vector2(665, 267)
 scale = Vector2(0.9, 0.9)
 team = "enemy"

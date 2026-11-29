@@ -7,6 +7,7 @@ const ENEMY_FRAME_SIZE := Vector2i(96, 144)
 var pose_tween: Tween
 
 @export_enum("player", "enemy") var team := "player"
+@export var dialogue_name := ""
 @export var cell := Vector2i.ZERO
 @export var max_hp := 100
 @export var attack := 10

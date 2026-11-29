@@ -4,6 +4,8 @@
 [ext_resource type="PackedScene" uid="uid://dsdq81px4guol" path="res://Player.tscn" id="2_5vw27"]
 [ext_resource type="Script" uid="uid://b0247qr1h3pfk" path="res://npc_student_1.gd" id="18_074og"]
 [ext_resource type="PackedScene" path="res://walk_tutorial.tscn" id="walk_tutorial"]
+[ext_resource type="PackedScene" path="res://quests/quest_spot.tscn" id="quest_spot"]
+[ext_resource type="PackedScene" path="res://dialogues/conversation_area.tscn" id="conversation"]
 [ext_resource type="Script" path="res://level_exit.gd" id="4_exit"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_l0ba5"]
@@ -36,18 +38,10 @@ polygon = PackedVector2Array(263, 486, 263, 230, 284.6701, 230, 291, 222, 307, 2
 build_mode = 1
 polygon = PackedVector2Array(617, 499, 617, 228, 639.6565, 228.08328, 643, 224, 663, 224, 669, 230, 685, 230, 690, 221, 707, 221, 715, 230, 732, 230, 732, 223, 751, 223, 751, 230, 794, 230, 794, 224, 803, 217, 817, 217, 825, 224, 825, 230, 843, 230, 850, 221, 866, 221, 873, 230, 889, 230, 889, 283, 889, 499)
 
-[node name="NpcStudent1" type="Area2D" parent="." unique_id=1822467955]
-script = ExtResource("18_074og")
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="NpcStudent1" unique_id=1589920072]
-position = Vector2(489, 361)
-shape = SubResource("CircleShape2D_l0ba5")
-
-[node name="Label" type="Label" parent="NpcStudent1" unique_id=1652040314]
-offset_left = 406.0
-offset_top = 313.0
-offset_right = 573.0
-offset_bottom = 336.0
+[node name="LabaStudent" parent="." instance=ExtResource("quest_spot")]
+position = Vector2(505, 361)
+role = "student"
+existing_actor = true
 
 [node name="NpcStudent2" type="Area2D" parent="." unique_id=730953366]
 script = ExtResource("18_074og")
@@ -109,8 +103,68 @@ next_scene = "res://corridor 1.tscn"
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Exit"]
 shape = SubResource("CircleShape2D_exit")
 
+[node name="LeftFront" parent="." instance=ExtResource("conversation")]
+position = Vector2(398, 249)
+speakers = PackedStringArray("Лёша", "Дина", "Семён")
+meeting_place = "Первый ряд у окна"
+reach = Vector2(348, 38)
+
+[node name="LeftSecond" parent="." instance=ExtResource("conversation")]
+position = Vector2(398, 304)
+speakers = PackedStringArray("Ника", "Боря", "Кира")
+meeting_place = "Второй ряд у окна"
+reach = Vector2(348, 38)
+
+[node name="LeftThird" parent="." instance=ExtResource("conversation")]
+position = Vector2(398, 360)
+speakers = PackedStringArray("Федя", "Мила", "Даня")
+meeting_place = "Третий ряд у окна"
+reach = Vector2(348, 38)
+
+[node name="LeftFourth" parent="." instance=ExtResource("conversation")]
+position = Vector2(398, 415)
+speakers = PackedStringArray("Женя", "Рита")
+meeting_place = "Четвёртый ряд у окна"
+reach = Vector2(348, 38)
+
+[node name="LeftBack" parent="." instance=ExtResource("conversation")]
+position = Vector2(398, 470)
+speakers = PackedStringArray("Саша", "Лида", "Олег")
+meeting_place = "Задняя парта у окна"
+reach = Vector2(348, 38)
+
+[node name="RightFront" parent="." instance=ExtResource("conversation")]
+position = Vector2(753, 249)
+speakers = PackedStringArray("Ася", "Тимур", "Зоя", "Ваня")
+meeting_place = "Первый ряд у двери"
+reach = Vector2(348, 38)
+
+[node name="RightSecond" parent="." instance=ExtResource("conversation")]
+position = Vector2(753, 304)
+speakers = PackedStringArray("Эля", "Лев", "Инга")
+meeting_place = "Второй ряд у двери"
+reach = Vector2(348, 38)
+
+[node name="RightThird" parent="." instance=ExtResource("conversation")]
+position = Vector2(753, 360)
+speakers = PackedStringArray("Глеб", "Соня", "Паша")
+meeting_place = "Третий ряд у двери"
+reach = Vector2(348, 38)
+
+[node name="RightFourth" parent="." instance=ExtResource("conversation")]
+position = Vector2(753, 415)
+speakers = PackedStringArray("Яна", "Костя", "Алёна")
+meeting_place = "Четвёртый ряд у двери"
+reach = Vector2(348, 38)
+
+[node name="RightBack" parent="." instance=ExtResource("conversation")]
+position = Vector2(753, 470)
+speakers = PackedStringArray("Илья", "Вера", "Марк")
+meeting_place = "Задняя парта у двери"
+reach = Vector2(348, 38)
+
 [node name="WalkTutorial" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("walk_tutorial")]
 player = NodePath("../Player")
 exit_zone = NodePath("../Exit")
-waypoints = PackedVector2Array(578, 209, 876, 209)
-waypoint_hints = PackedStringArray("Потяни джойстик слева внизу. Дойди до метки.", "Следуй за меткой к двери.")
+approach_hint = "Веди героя джойстиком к двери справа от доски."
+exit_hint = "Нажми «Взаимодействовать», чтобы выйти в коридор."

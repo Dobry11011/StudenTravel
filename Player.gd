@@ -60,7 +60,7 @@ func remove_interaction_target(target: Area2D) -> void:
 		interact_button.visible = not interaction_targets.is_empty()
 
 
-func _on_interact_pressed() -> void:
+func _closest_target() -> Area2D:
 	var closest: Area2D
 	var closest_distance := INF
 	for target in interaction_targets:
@@ -68,6 +68,10 @@ func _on_interact_pressed() -> void:
 		if distance < closest_distance:
 			closest = target
 			closest_distance = distance
+	return closest
+
+func _on_interact_pressed() -> void:
+	var closest := _closest_target()
 	if closest:
 		closest.interact()
 
@@ -87,6 +91,8 @@ func _physics_process(_delta):
 		play_idle_animation()
 
 	move_and_slide()
+	if not interaction_targets.is_empty():
+		interact_button.text = _closest_target().interaction_prompt()
 
 func choose_animation(dir: Vector2):
 	if abs(dir.x) > abs(dir.y):

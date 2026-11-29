@@ -670,12 +670,14 @@ max_hp = 85
 attack = 32
 
 [node name="Enemy1" parent="Units" unique_id=1520870055 instance=ExtResource("3_unit")]
+dialogue_name = "Тренер"
 position = Vector2(640, 176)
 team = "enemy"
 cell = Vector2i(5, 2)
 attack = 15
 
 [node name="Enemy2" parent="Units" unique_id=1492892780 instance=ExtResource("3_unit")]
+dialogue_name = "Спарринг-партнёр"
 position = Vector2(704, 176)
 team = "enemy"
 cell = Vector2i(6, 2)
@@ -683,6 +685,7 @@ max_hp = 80
 attack = 20
 
 [node name="Enemy3" parent="Units" unique_id=1091376053 instance=ExtResource("3_unit")]
+dialogue_name = "Запасной"
 position = Vector2(640, 240)
 team = "enemy"
 cell = Vector2i(5, 3)

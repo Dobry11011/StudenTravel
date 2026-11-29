@@ -20,3 +20,7 @@ func _on_interaction_body_exited(body: Node2D) -> void:
 
 func interaction_position() -> Vector2:
 	return interaction_shape.global_position
+
+
+func interaction_prompt() -> String:
+	return "Взаимодействовать"

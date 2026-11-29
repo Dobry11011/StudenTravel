@@ -3,6 +3,7 @@ extends Node
 signal money_changed(amount: int)
 
 const SAVE_PATH := "user://savegame.json"
+const CREATOR_SLOT := 4
 var selected_slot := 1
 var difficulty := 1
 const DIFFICULTIES := [
@@ -54,6 +55,11 @@ const BATTLE_ITEMS := {
 
 var item_counts: Dictionary[String, int] = {}
 var searched_dumpsters: Array[String] = []
+var lab_stage := ""
+var dance_steps: Array[int] = []
+var dance_matched := false
+var photo_requested := false
+var garden_photo: Dictionary = {}
 var money := 0:
 	set(value):
 		if money != value:
@@ -91,7 +97,7 @@ func slot_exists(slot: int) -> bool:
 	return FileAccess.file_exists(slot_path(slot)) or (slot == 1 and FileAccess.file_exists(SAVE_PATH))
 
 func delete_slot(slot: int) -> bool:
-	if slot < 1 or slot > 3 or not slot_exists(slot):
+	if slot < 1 or slot > CREATOR_SLOT or not slot_exists(slot):
 		return false
 	var paths := [slot_path(slot)]
 	if slot == 1:
@@ -114,19 +120,23 @@ func start_new_game(slot: int, difficulty_id: int) -> void:
 	current_level_name = LEVEL_ORDER[0]
 	completed_levels.clear()
 	unlocked_levels = [LEVEL_ORDER[0]]
-	money = 0
+	if slot == CREATOR_SLOT:
+		unlocked_levels.assign(LEVEL_ORDER)
+	money = 1_000_000 if slot == CREATOR_SLOT else 0
 	searched_dumpsters.clear()
+	_reset_quests()
 	item_counts.assign(DIFFICULTIES[difficulty].items)
 	has_saved_progress = true
 	save_game()
 
 func load_slot(slot: int) -> void:
-	selected_slot = clampi(slot, 1, 3)
+	selected_slot = clampi(slot, 1, CREATOR_SLOT)
 	current_level_name = LEVEL_ORDER[0]
 	completed_levels.clear()
 	unlocked_levels = [LEVEL_ORDER[0]]
 	money = 0
 	searched_dumpsters.clear()
+	_reset_quests()
 	difficulty = 1
 	item_counts.assign(DIFFICULTIES[difficulty].items)
 	has_saved_progress = false
@@ -134,6 +144,35 @@ func load_slot(slot: int) -> void:
 	if selected_slot == 1 and not FileAccess.file_exists(path) and FileAccess.file_exists(SAVE_PATH):
 		path = SAVE_PATH
 	load_game(path)
+
+func _reset_quests() -> void:
+	lab_stage = ""
+	dance_steps.clear()
+	dance_matched = false
+	photo_requested = false
+	garden_photo.clear()
+
+func set_lab_stage(stage: String) -> void:
+	lab_stage = stage
+	save_game()
+
+func _load_quests(data: Dictionary) -> void:
+	var stage = data.get("lab", "")
+	if stage in ["asked", "found", "returned", "kept"]:
+		lab_stage = stage
+	var steps = data.get("dance", [])
+	if steps is Array and steps.size() == 3:
+		for step in steps:
+			if not (step is float or step is int) or step < 0 or step > 2 or int(step) != step:
+				break
+			dance_steps.append(int(step))
+		if dance_steps.size() != 3:
+			dance_steps.clear()
+	dance_matched = dance_steps.size() == 3 and data.get("matched") == true
+	photo_requested = data.get("requested") == true
+	var shot = data.get("photo", {})
+	if shot is Dictionary and shot.get("center") is float and shot.get("zoom") is float and shot.get("beat") is float:
+		garden_photo = {"center": clampf(shot.center, 0, 1), "zoom": clampf(shot.zoom, 1, 3), "beat": fposmod(shot.beat, 4.0)}
 
 func buy_battle_item(item_id: String) -> bool:
 	if not BATTLE_ITEMS.has(item_id) or not item_counts.has(item_id):
@@ -166,7 +205,7 @@ func has_raccoon_companion() -> bool:
 	return FIRST_BATTLE_LEVEL in completed_levels
 
 func is_level_unlocked(level_name_on_map: String) -> bool:
-	if level_name_on_map == FIRST_BATTLE_LEVEL and TRAINING_LEVEL not in completed_levels:
+	if selected_slot != CREATOR_SLOT and level_name_on_map == FIRST_BATTLE_LEVEL and TRAINING_LEVEL not in completed_levels:
 		return false
 	return level_name_on_map in unlocked_levels
 
@@ -216,6 +255,8 @@ func save_game() -> void:
 		"item_counts": item_counts,
 		"money": money,
 		"searched_dumpsters": searched_dumpsters,
+		"quests": {"lab": lab_stage, "dance": dance_steps, "matched": dance_matched,
+			"requested": photo_requested, "photo": garden_photo},
 		"difficulty": difficulty,
 	}
 	save_file.store_string(JSON.stringify(save_data))
@@ -237,6 +278,9 @@ func load_game(path: String) -> void:
 		push_error("Файл сохранения повреждён: ожидался JSON-объект")
 		return
 	difficulty = clampi(int(save_data.get("difficulty", 1)), 0, DIFFICULTIES.size() - 1)
+	var quests = save_data.get("quests", {})
+	if quests is Dictionary:
+		_load_quests(quests)
 	item_counts.assign(DIFFICULTIES[difficulty].items)
 
 	var saved_money: Variant = save_data.get("money", 0)

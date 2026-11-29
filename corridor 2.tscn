@@ -37,6 +37,5 @@ shape = SubResource("RectangleShape2D_l0ba5")
 [node name="WalkTutorial" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("walk_tutorial")]
 player = NodePath("../Player")
 exit_zone = NodePath("../Area2D")
-waypoints = PackedVector2Array(280, 155, 930, 153)
-waypoint_hints = PackedStringArray("Иди вверх по коридору до метки. Дальше поверни направо.", "Иди направо по верхнему коридору.")
-approach_hint = "Подойди к отмеченной двери у верхней стены."
+approach_hint = "Дверь в холл — в правом конце коридора."
+exit_hint = "Нажми «Взаимодействовать», чтобы войти в холл."

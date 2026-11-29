@@ -5,9 +5,12 @@
 [ext_resource type="Script" uid="uid://dib2sonyuld06" path="res://prepod.gd" id="3_0mof4"]
 [ext_resource type="Script" path="res://level_exit.gd" id="3_wxrun"]
 [ext_resource type="Script" uid="uid://b5s5hm8oef4mg" path="res://prepod_2.gd" id="4_wxrun"]
+[ext_resource type="Texture2D" path="res://textures/campus_npcs.png" id="faculty"]
 [ext_resource type="Script" uid="uid://duaiutyqa831y" path="res://man_1.gd" id="5_0mof4"]
 [ext_resource type="Script" uid="uid://dlt58myrr3dg6" path="res://man_2.gd" id="5_7n5ai"]
 [ext_resource type="PackedScene" path="res://dumpster.tscn" id="bins"]
+[ext_resource type="PackedScene" path="res://walk_tutorial.tscn" id="walk_tutorial"]
+[ext_resource type="PackedScene" path="res://quests/quest_spot.tscn" id="quest_spot"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_l0ba5"]
 size = Vector2(258, 50.5)
@@ -77,6 +80,14 @@ shape = SubResource("RectangleShape2D_l0ba5")
 
 [node name="prepod" type="Area2D" parent="." unique_id=168456344]
 script = ExtResource("3_0mof4")
+speakers = PackedStringArray("Доцент")
+
+[node name="Lecturer" type="Sprite2D" parent="prepod"]
+position = Vector2(219, 202)
+texture = ExtResource("faculty")
+region_enabled = true
+region_rect = Rect2(160, 0, 40, 64)
+scale = Vector2(0.9, 0.9)
 
 [node name="Label" type="Label" parent="prepod" unique_id=1635386606]
 offset_left = 179.0
@@ -90,6 +101,14 @@ shape = SubResource("RectangleShape2D_0pcn7")
 
 [node name="prepod2" type="Area2D" parent="." unique_id=1022051001]
 script = ExtResource("4_wxrun")
+speakers = PackedStringArray("Хореограф")
+
+[node name="Lecturer" type="Sprite2D" parent="prepod2"]
+position = Vector2(925, 203)
+texture = ExtResource("faculty")
+region_enabled = true
+region_rect = Rect2(200, 0, 40, 64)
+scale = Vector2(0.9, 0.9)
 
 [node name="Label" type="Label" parent="prepod2" unique_id=1208070118]
 offset_left = 893.0
@@ -116,6 +135,8 @@ shape = SubResource("RectangleShape2D_ceu5w")
 
 [node name="man 2" type="Area2D" parent="." unique_id=1793076309]
 script = ExtResource("5_7n5ai")
+speakers = PackedStringArray("Рома", "Стас")
+meeting_place = "У лужи"
 
 [node name="Label" type="Label" parent="man 2" unique_id=291474567]
 offset_left = 944.0
@@ -126,3 +147,22 @@ offset_bottom = 237.0
 [node name="CollisionShape2D" type="CollisionShape2D" parent="man 2" unique_id=564243937]
 position = Vector2(963.5, 265.5)
 shape = SubResource("RectangleShape2D_vlj7a")
+
+[node name="LabaStudent" parent="." instance=ExtResource("quest_spot")]
+position = Vector2(476, 266)
+role = "student"
+
+[node name="ClassMonitor" parent="." instance=ExtResource("quest_spot")]
+position = Vector2(667, 265)
+role = "monitor"
+
+[node name="DanceLesson" parent="." instance=ExtResource("quest_spot")]
+position = Vector2(367, 252)
+role = "isaev"
+existing_actor = true
+
+[node name="WalkTutorial" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("walk_tutorial")]
+player = NodePath("../Player")
+exit_zone = NodePath("../exit 3")
+approach_hint = "Обойди фонтан и выйди через южные ворота."
+exit_hint = "Нажми «Взаимодействовать», чтобы перейти на карту."

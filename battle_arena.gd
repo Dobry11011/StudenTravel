@@ -97,6 +97,9 @@ func _ready() -> void:
 		if not training_battle and unit.team == "enemy":
 			unit.max_hp = maxi(1, roundi(unit.max_hp * balance.hp))
 			unit.attack = maxi(1, roundi(unit.attack * balance.attack))
+		if unit.team == "player" and GameState.selected_slot == GameState.CREATOR_SLOT:
+			unit.max_hp = 999
+			unit.attack = 999
 		unit.hp = unit.max_hp
 		unit.update_stats_label()
 		if unit.reinforcement:
@@ -113,6 +116,13 @@ func _ready() -> void:
 	surrender_button.pressed.connect(_on_surrender_pressed)
 	settings_button.pressed.connect(_on_settings_pressed)
 	continue_button.pressed.connect(_on_continue_pressed)
+	var talk_button := Button.new()
+	talk_button.name = "TalkButton"
+	talk_button.text = "Поговорить"
+	talk_button.position = Vector2(surrender_button.position.x, surrender_button.position.y + surrender_button.size.y + 6)
+	talk_button.size = Vector2(surrender_button.size.x, 45)
+	menu_panel.add_child(talk_button)
+	talk_button.pressed.connect(_open_conversations)
 	items_button.pressed.connect(_on_items_pressed)
 	for id in item_buttons:
 		var button: Button = item_buttons[id]
@@ -241,7 +251,8 @@ func _on_unit_pressed(unit: Area2D) -> void:
 	if unit.team == "player" and unit.actions_left > 0:
 		select_unit(unit)
 	elif unit.team == "enemy":
-		instruction_label.text = "Противник · %d/%d HP · атака %d" % [unit.hp, unit.max_hp, unit.attack]
+		var opponent: String = unit.dialogue_name if unit.dialogue_name != "" else "Противник"
+		instruction_label.text = "%s · %d/%d HP · атака %d" % [opponent, unit.hp, unit.max_hp, unit.attack]
 
 func _on_cell_pressed(cell: Area2D) -> void:
 	if not board_open() or selected_unit == null or cell not in highlighted_cells:
@@ -666,6 +677,18 @@ func _on_settings_pressed() -> void:
 
 func _on_continue_pressed() -> void:
 	menu_panel.visible = false
+
+func _open_conversations() -> void:
+	var names := PackedStringArray()
+	for unit in units:
+		if unit.visible and unit.hp > 0 and unit.dialogue_name != "":
+			names.append(unit.dialogue_name)
+	if names.is_empty():
+		return
+	var panel := preload("res://quests/quest_panel.tscn").instantiate()
+	panel.layer = 100
+	add_child(panel)
+	panel.converse(names, "На площадке")
 
 func _on_items_pressed() -> void:
 	if resolving_strike or battle_finished or current_turn != Turn.PLAYER or mode == "retreat":

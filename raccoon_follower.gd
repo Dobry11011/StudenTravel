@@ -15,13 +15,32 @@ var trail: Array[Vector2] = []
 var trail_length := 0.0
 var walked := 0.0
 var facing := DOWN
+var guide_target := Vector2.INF
+
+
+func lead_to(destination: Vector2) -> void:
+	guide_target = destination
+
+
+func end_lead() -> void:
+	guide_target = Vector2.INF
+	trail.clear()
 
 
 func _ready() -> void:
 	set_physics_process(GameState.has_raccoon_companion())
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if guide_target != Vector2.INF:
+		var old_position := global_position
+		# Take the horizontal path below the flower beds.
+		var next := guide_target
+		if absf(global_position.y - guide_target.y) > 1:
+			next.x = global_position.x
+		global_position = global_position.move_toward(next, 112 * delta)
+		_animate_step(global_position - old_position)
+		return
 	var target := feet.global_position
 	if trail.is_empty() or trail[-1].distance_to(target) > FOLLOW_DISTANCE * 2.0:
 		_reset_trail(target)
@@ -44,7 +63,10 @@ func _physics_process(_delta: float) -> void:
 
 	global_position = trail[0]
 	show_behind_parent = global_position.y < target.y
-	var motion := trail[0] - previous
+	_animate_step(trail[0] - previous)
+
+
+func _animate_step(motion: Vector2) -> void:
 	if motion.length_squared() > 0.0001:
 		if absf(motion.x) > absf(motion.y):
 			facing = RIGHT if motion.x > 0.0 else LEFT

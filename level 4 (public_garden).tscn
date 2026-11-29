@@ -4,6 +4,10 @@
 [ext_resource type="PackedScene" uid="uid://dsdq81px4guol" path="res://Player.tscn" id="2_6fr42"]
 [ext_resource type="Script" path="res://level_exit.gd" id="3_6fr42"]
 [ext_resource type="PackedScene" path="res://dumpster.tscn" id="bins"]
+[ext_resource type="PackedScene" path="res://walk_tutorial.tscn" id="walk_tutorial"]
+[ext_resource type="PackedScene" path="res://quests/quest_spot.tscn" id="quest_spot"]
+[ext_resource type="PackedScene" path="res://dialogues/conversation_area.tscn" id="conversation"]
+[ext_resource type="Script" path="res://quests/notebook_bin.gd" id="notebook"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ic8x2"]
 size = Vector2(1117, 53)
@@ -36,6 +40,7 @@ dumpster_id = "garden_southwest"
 coin_range = Vector2i(7, 9)
 
 [node name="SouthEastBin" parent="PublicGarden" instance=ExtResource("bins")]
+script = ExtResource("notebook")
 position = Vector2(261, 195)
 dumpster_id = "garden_southeast"
 coin_range = Vector2i(7, 9)
@@ -67,3 +72,19 @@ shape = SubResource("RectangleShape2D_ic8x2")
 [node name="Player" parent="." unique_id=502446375 instance=ExtResource("2_6fr42")]
 position = Vector2(591, 612)
 scale = Vector2(0.9, 0.67499995)
+
+[node name="Rehearsal" parent="." instance=ExtResource("quest_spot")]
+position = Vector2(487, 449)
+role = "garden"
+
+[node name="Bench" parent="." instance=ExtResource("conversation")]
+position = Vector2(875, 327)
+speakers = PackedStringArray("Лена со скамейки", "Газетчик")
+meeting_place = "На скамейке"
+reach = Vector2(120, 95)
+
+[node name="WalkTutorial" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("walk_tutorial")]
+player = NodePath("../Player")
+exit_zone = NodePath("../Exit 2")
+approach_hint = "Выход из сквера — у лестницы внизу."
+exit_hint = "Осмотри урны или нажми «Взаимодействовать», чтобы уйти."

@@ -167,6 +167,7 @@ scale = Vector2(1, 0.75)
 script = ExtResource("1_rv870")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=891618329]
+self_modulate = Color(0.86, 0.86, 0.86, 1)
 position = Vector2(-14.960573, 8.692737)
 scale = Vector2(0.43832138, 0.5638027)
 sprite_frames = SubResource("SpriteFrames_vlj7a")
