@@ -6,6 +6,10 @@
 [sub_resource type="CircleShape2D" id="Reach"]
 radius = 48.0
 
+[sub_resource type="CapsuleShape2D" id="Footprint"]
+radius = 6.0
+height = 23.0
+
 [node name="QuestSpot" type="Area2D"]
 collision_layer = 0
 collision_mask = 1
@@ -13,6 +17,14 @@ script = ExtResource("1")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("Reach")
+
+[node name="Body" type="StaticBody2D" parent="."]
+collision_mask = 0
+
+[node name="Feet" type="CollisionShape2D" parent="Body"]
+position = Vector2(0, -3)
+rotation = 1.5707963
+shape = SubResource("Footprint")
 
 [node name="Actor" type="Sprite2D" parent="."]
 position = Vector2(0, -26)

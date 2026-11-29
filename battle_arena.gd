@@ -97,7 +97,7 @@ func _ready() -> void:
 		if not training_battle and unit.team == "enemy":
 			unit.max_hp = maxi(1, roundi(unit.max_hp * balance.hp))
 			unit.attack = maxi(1, roundi(unit.attack * balance.attack))
-		if unit.team == "player" and GameState.selected_slot == GameState.CREATOR_SLOT:
+		if not training_battle and unit.team == "player" and GameState.selected_slot == GameState.CREATOR_SLOT:
 			unit.max_hp = 999
 			unit.attack = 999
 		unit.hp = unit.max_hp
@@ -622,12 +622,7 @@ func show_victory() -> void:
 			var level_id: Variant = preload("res://global_map.gd").LEVEL_SCENES.find_key(scene.scene_file_path)
 			if level_id != null:
 				GameState.current_level_name = level_id
-		var had_raccoon := GameState.has_raccoon_companion()
 		var coins := GameState.complete_current_level()
-		if not had_raccoon and GameState.has_raccoon_companion():
-			var meeting := result_title.get_parent().get_node_or_null("RaccoonMeeting") as Control
-			if meeting:
-				meeting.show()
 		result_title.text = "ПОБЕДА!"
 		if coins > 0:
 			result_title.text += "\n+%d монет" % coins

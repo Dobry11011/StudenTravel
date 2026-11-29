@@ -86,6 +86,7 @@ var completed_levels: Array[String] = []
 var unlocked_levels: Array[String] = [LEVEL_ORDER[0]]
 
 var has_saved_progress: bool = false
+var raccoon_joined := false
 
 func _ready() -> void:
 	load_slot(1)
@@ -115,6 +116,7 @@ func delete_slot(slot: int) -> bool:
 	return removed
 
 func start_new_game(slot: int, difficulty_id: int) -> void:
+	raccoon_joined = false
 	selected_slot = slot
 	difficulty = clampi(difficulty_id, 0, DIFFICULTIES.size() - 1)
 	current_level_name = LEVEL_ORDER[0]
@@ -130,6 +132,7 @@ func start_new_game(slot: int, difficulty_id: int) -> void:
 	save_game()
 
 func load_slot(slot: int) -> void:
+	raccoon_joined = false
 	selected_slot = clampi(slot, 1, CREATOR_SLOT)
 	current_level_name = LEVEL_ORDER[0]
 	completed_levels.clear()
@@ -202,7 +205,7 @@ func _notification(what: int) -> void:
 			get_tree().quit()
 
 func has_raccoon_companion() -> bool:
-	return FIRST_BATTLE_LEVEL in completed_levels
+	return raccoon_joined
 
 func is_level_unlocked(level_name_on_map: String) -> bool:
 	if selected_slot != CREATOR_SLOT and level_name_on_map == FIRST_BATTLE_LEVEL and TRAINING_LEVEL not in completed_levels:
@@ -227,6 +230,8 @@ func complete_current_level() -> int:
 
 # Вызывай эту функцию в конце любого уровня при победе
 func complete_level(level_name_on_map: String, next_level_name_on_map: String = "") -> int:
+	if level_name_on_map == TRAINING_LEVEL:
+		raccoon_joined = true
 	var coins := 0
 	if not level_name_on_map in completed_levels:
 		completed_levels.append(level_name_on_map)
@@ -251,6 +256,7 @@ func save_game() -> void:
 	var save_data := {
 		"current_level_name": current_level_name,
 		"completed_levels": completed_levels,
+		"raccoon_joined": raccoon_joined,
 		"unlocked_levels": unlocked_levels,
 		"item_counts": item_counts,
 		"money": money,
@@ -312,6 +318,8 @@ func load_game(path: String) -> void:
 				completed_levels.append(level_name)
 
 	var saved_unlocked_levels: Variant = save_data.get("unlocked_levels", [LEVEL_ORDER[0]])
+	# Older saves awarded the companion after level 3, including slots that skipped training.
+	raccoon_joined = TRAINING_LEVEL in completed_levels or save_data.get("raccoon_joined", FIRST_BATTLE_LEVEL in completed_levels) == true
 	if saved_unlocked_levels is Array:
 		unlocked_levels.clear()
 		for level_name in saved_unlocked_levels:

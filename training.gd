@@ -4,16 +4,17 @@ extends "res://battle_arena.gd"
 # drives the highlighted target, input validation and progress through the lesson.
 const LESSONS := [
 	{"title": "Шаг и атака", "steps": [
-		{"goal": "Enemy1", "prompt": "Нажми на врага в белой рамке.", "why": "Победи всех врагов. Их полоски здоровья красные. HP — очки здоровья, ATK — урон обычного удара."},
-		{"hero": "Player1", "goal": Vector2i(2, 4), "prompt": "Шагни на голубую клетку в рамке.", "why": "Каждый герой может шагнуть на одну свободную клетку, в том числе по диагонали, а затем действовать."},
-		{"hero": "Player1", "goal": "Enemy1", "prompt": "Теперь нажми на врага рядом с защитником.", "why": "Обычная атака уже выбрана. Защитник снимет 20 HP. После удара ходить этим героем уже нельзя."},
+		{"goal": "Scout", "prompt": "Нажми на разведчика.", "why": "У разведчика 32 HP — ровно на один твой удар."},
+		{"hero": "Player2", "goal": Vector2i(2, 5), "prompt": "Шагни на голубую клетку.", "why": "Перед атакой можно шагнуть на соседнюю клетку, в том числе по диагонали."},
+		{"hero": "Player2", "goal": "Scout", "prompt": "Атакуй разведчика.", "why": "Теперь враг рядом. Нажми на него, чтобы нанести 32 урона."},
 	]},
-	{"title": "Удар вдвоём и отход", "steps": [
+	{"title": "Енотик и совместный удар", "steps": [
+		{"hero": "Player1", "goal": "Enemy1", "prompt": "Ударь силача енотиком.", "why": "Силач оглушён после удара по енотику. Атакуй енотиком, чтобы оставить метку для героя."},
 		{"hero": "Player2", "mode": "withdraw", "goal": "Enemy1", "prompt": "Ударь того же врага.", "why": "После защитника на враге горит метка. Раз за раунд напарник получает +8 урона по такой цели. Удар с отходом здесь нанесёт 24 + 8."},
 		{"hero": "Player2", "goal": Vector2i(3, 5), "prompt": "Выбери клетку в рамке для отхода.", "why": "Обычный удар напарника наносит 32 урона. Удар с отходом наносит 75% и позволяет сразу отступить на соседнюю клетку."},
 	]},
 	{"title": "Прикрытие и смена хода", "steps": [
-		{"hero": "Player1", "goal": "cover", "prompt": "Нажми «Прикрыть».", "why": "Пока герои рядом, первый удар по напарнику примет защитник. У врага 10 атаки, поэтому защитник потеряет только 5 HP."},
+		{"hero": "Player1", "goal": "cover", "prompt": "Нажми «Прикрыть».", "why": "Пока герои рядом, первый удар по напарнику примет защитник. Енотик примет половину урона — 42 HP."},
 		{"hero": "Player2", "goal": "wait", "prompt": "Нажми «Завершить» и проследи за полосками здоровья.", "why": "Напарник останется рядом. Когда у команды закончатся действия, каждый враг сможет шагнуть или ударить. Затем снова ходишь ты."},
 	]},
 	{"title": "Помощь и оглушение", "steps": [
@@ -49,6 +50,10 @@ var displayed_instruction := ""
 
 func _ready() -> void:
 	super()
+	defender.use_raccoon_appearance()
+	defender.hide()
+	defender.hp = 0
+	$Units/Enemy1.hide()
 	instruction_label.hide()
 	for label in [prompt, explanation]:
 		label.add_theme_font_override("font", ThemeDB.fallback_font)
@@ -60,6 +65,49 @@ func _ready() -> void:
 	for button in commands.values() + item_buttons.values() + [items_button]:
 		button.item_rect_changed.connect(_refresh, CONNECT_DEFERRED)
 	get_viewport().size_changed.connect(_refresh, CONNECT_DEFERRED)
+	_refresh()
+
+func _bring_raccoon() -> void:
+	defender.hp = defender.max_hp
+	defender.update_stats_label()
+	defender.show()
+
+func end_player_turn() -> void:
+	if defender.visible or not _guided():
+		super()
+		return
+	current_turn = Turn.AI
+	menu_button.disabled = true
+	items_button.disabled = true
+	var brute := $Units/Enemy1
+	await get_tree().create_timer(0.9, false).timeout
+	brute.show()
+	instruction_label.text = "На поле выходит силач!"
+	await get_tree().create_timer(0.8, false).timeout
+	await brute.play_strike(striker, "attack")
+	deal_damage(striker, striker.hp - 1)
+	instruction_label.text = "У героя остался 1 HP!"
+	await get_tree().create_timer(1.0, false).timeout
+	_bring_raccoon()
+	var destination := defender.position
+	defender.position = destination - Vector2(170, 0)
+	var arrival := create_tween()
+	arrival.tween_property(defender, "position", destination, 0.5)
+	await arrival.finished
+	instruction_label.text = "Енотик закрывает героя от второго удара!"
+	defender.guarding = true
+	await brute.play_strike(defender, "attack")
+	deal_damage(defender, ceili(brute.attack / 2.0))
+	defender.guarding = false
+	brute.stunned_turns = 1
+	await get_tree().create_timer(0.7, false).timeout
+	striker.actions_left = 1
+	striker.stepped = false
+	player_action_count = 0
+	current_turn = Turn.PLAYER
+	menu_button.disabled = false
+	items_button.disabled = false
+	update_turn_label()
 	_refresh()
 
 func _process(delta: float) -> void:
@@ -125,9 +173,9 @@ func _refresh() -> void:
 	elif items_drawer.visible:
 		prompt.text = "Выбери «%s» в списке." % GameState.BATTLE_ITEMS[step.item].name
 	elif target == defender:
-		prompt.text = "Выбери защитника с жёлтой полоской здоровья."
+		prompt.text = "Выбери енотика с жёлтой полоской здоровья."
 	elif target == striker:
-		prompt.text = "Выбери напарника с голубой полоской здоровья."
+		prompt.text = "Выбери героя с голубой полоской здоровья."
 	else:
 		prompt.text = "Нажми «%s» внизу." % target.text
 	explanation.text = "Попробуй нажать туда, куда указывает белая рамка." if reminder_time > 0.0 else step.why
@@ -142,12 +190,17 @@ func _refresh() -> void:
 		pointer.size = rect.size
 
 func _open_guide() -> void:
-	if resolving_strike:
+	if resolving_strike or current_turn == Turn.AI:
 		return
 	guide.open_book(_guided())
 	_refresh()
 
 func _start_free_practice() -> void:
+	if not defender.visible:
+		_bring_raccoon()
+		$Units/Scout.hp = 0
+		$Units/Scout.hide()
+		$Units/Enemy1.show()
 	chapter = LESSONS.size()
 	if mode != "retreat":
 		cancel_item_selection()
@@ -204,14 +257,19 @@ func select_item(id: String) -> void:
 		_refresh()
 
 func show_victory() -> void:
+	var first_meeting := not GameState.has_raccoon_companion()
 	super()
+	$BattleResultLayer/ResultPanel/RaccoonMeeting.visible = first_meeting
 	result_title.add_theme_font_size_override("font_size", 19)
 	result_title.offset_left = 12
 	result_title.offset_right = 418
 	var directions: Label = result_title.get_parent().get_node("NextLocation")
+	if first_meeting:
+		directions.offset_top = 119
+		directions.offset_bottom = 174
 	directions.add_theme_font_override("font", ThemeDB.fallback_font)
 	if GameState.is_level_unlocked(GameState.FIRST_BATTLE_LEVEL):
-		directions.text = "На карте выбери уровень 3. Там тебя ждёт первый бой кампании."
+		directions.text = "На карте выбери уровень 3."
 	else:
-		directions.text = "На карте пройди уровень 2, чтобы открыть первый бой кампании на уровне 3."
+		directions.text = "Пройди уровень 2 на карте,\nчтобы открыть уровень 3."
 	directions.show()

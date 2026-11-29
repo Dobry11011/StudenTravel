@@ -5,11 +5,13 @@ const DODGE_SPEED := 210.0
 # Lower edge of the divider in the original 1280 x 720 bridge texture.
 const DIVIDER_BOTTOM_PX := 354.0
 const PLAYER_FEET_Y := 29.0
+# Keep the walking line on the asphalt, inside the upper traffic lane.
+const DIVIDER_CLEARANCE := 14.0
 const LOWER_CURB_PX := 495.0
 const ROUTE_LENGTH := 2304.0
 const CAR_MARGIN := 80.0
 const TRAFFIC_SPEED := [280.0, 310.0, 350.0]
-const OUTER_LANES := [346.0, 422.0]
+const OUTER_LANES := [344.0, 422.0]
 const CENTER_LANE := 384.0
 const MIN_REACTION_TIME := 0.85
 const MAP_SCENE := "res://Global_Map.tscn"
@@ -76,6 +78,7 @@ class TrafficCar extends Sprite2D:
 @onready var start_x := player.position.x
 @onready var camera: Camera2D = $Camera2D
 @onready var bridge: Sprite2D = $Bridge
+@onready var barrier: Sprite2D = $Barrier
 @onready var player_sprite: AnimatedSprite2D = $Player/AnimatedSprite2D
 @onready var up_button: Button = $DodgeControls/Arrows/Up
 @onready var down_button: Button = $DodgeControls/Arrows/Down
@@ -124,10 +127,20 @@ func _process(delta: float) -> void:
 	if up_button.button_pressed or down_button.button_pressed:
 		vertical_input = float(down_button.button_pressed) - float(up_button.button_pressed)
 
-	player.position.x = minf(player.position.x + PLAYER_SPEED * delta, start_x + ROUTE_LENGTH)
-	var min_y := bridge.position.y + DIVIDER_BOTTOM_PX * bridge.scale.y - PLAYER_FEET_Y
+	var next_x := minf(player.position.x + PLAYER_SPEED * delta, start_x + ROUTE_LENGTH)
+	var min_y := bridge.position.y + DIVIDER_BOTTOM_PX * bridge.scale.y + DIVIDER_CLEARANCE - PLAYER_FEET_Y
 	var max_y := bridge.position.y + LOWER_CURB_PX * bridge.scale.y - PLAYER_FEET_Y
+	# The fence meets the divider. Its lower edge is the route around it.
+	var blocked := barrier.transform * barrier.get_rect().grow(-1.0)
+	var feet_x := player.position.x - 16.0
+	var left_edge := blocked.position.x - 4.0
+	var right_edge := blocked.end.x + 4.0
+	if feet_x > left_edge and feet_x < right_edge:
+		min_y = maxf(min_y, blocked.end.y - PLAYER_FEET_Y)
 	player.position.y = clampf(player.position.y + vertical_input * DODGE_SPEED * delta, min_y, max_y)
+	if feet_x <= left_edge and player.position.y + PLAYER_FEET_Y < blocked.end.y:
+		next_x = minf(next_x, left_edge + 16.0)
+	player.position.x = next_x
 	player.z_index = floori(player.position.y + PLAYER_FEET_Y)
 	camera.position.x = maxf(0.0, player.position.x - get_viewport_rect().size.x * 0.25)
 	var percent := int((player.position.x - start_x) / ROUTE_LENGTH * 100.0)
@@ -154,7 +167,8 @@ func _spawn_traffic_wave() -> void:
 	var speed: float = TRAFFIC_SPEED[GameState.difficulty]
 	# Leave enough time after the car becomes visible to change lanes.
 	var right_edge := camera.position.x + get_viewport_rect().size.x
-	if (right_edge - player.position.x - 67.0) / (speed + PLAYER_SPEED) < MIN_REACTION_TIME:
+	var time_to_approach := (right_edge - player.position.x - 67.0) / (speed + PLAYER_SPEED)
+	if time_to_approach < MIN_REACTION_TIME:
 		return
 	_traffic_waves += 1
 	var feet_y := player.position.y + PLAYER_FEET_Y
@@ -163,7 +177,6 @@ func _spawn_traffic_wave() -> void:
 		if absf(feet_y - outer) < absf(feet_y - lane):
 			lane = outer
 	var spawn_x := right_edge + CAR_MARGIN
-	var time_to_approach := (right_edge - player.position.x - 67.0) / (speed + PLAYER_SPEED)
 	if _traffic_waves % 4 == 2 and time_to_approach >= 1.55:
 		var taxi := _add_car(spawn_x, lane, speed, TAXI)
 		var destination: float = OUTER_LANES.pick_random() if lane == CENTER_LANE else CENTER_LANE
@@ -207,6 +220,8 @@ func _update_cars(delta: float) -> void:
 			_show_result(false)
 			return
 
+		if car.texture == PATROL and car.position.x < player_center.x - CAR_MARGIN:
+			_hint.hide()
 		if car.position.x < camera.position.x - CAR_MARGIN:
 			car.queue_free()
 			_cars.remove_at(index)

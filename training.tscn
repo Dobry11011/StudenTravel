@@ -5,6 +5,14 @@
 [ext_resource type="Script" uid="uid://rb7svx8ylnso" path="res://training.gd" id="3_training"]
 [ext_resource type="Script" uid="uid://da6cthmgktfwm" path="res://training_guide.gd" id="4_guide"]
 
+[ext_resource type="PackedScene" path="res://battle_unit.tscn" id="5_scout"]
+
+[ext_resource type="Texture2D" path="res://textures/raccoon/walk.png" id="raccoon_walk"]
+
+[sub_resource type="AtlasTexture" id="raccoon_portrait"]
+atlas = ExtResource("raccoon_walk")
+region = Rect2(0, 408, 144, 136)
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pointer"]
 draw_center = false
 border_width_left = 3
@@ -38,6 +46,27 @@ script = ExtResource("3_training")
 obstacles = Array[Vector2i]([Vector2i(4, 4)])
 training_battle = true
 
+[node name="RaccoonMeeting" type="HBoxContainer" parent="BattleArena/BattleResultLayer/ResultPanel"]
+visible = false
+offset_left = 12.0
+offset_top = 65.0
+offset_right = 418.0
+offset_bottom = 115.0
+alignment = 1
+mouse_filter = 2
+
+[node name="Portrait" type="TextureRect" parent="BattleArena/BattleResultLayer/ResultPanel/RaccoonMeeting"]
+custom_minimum_size = Vector2(48, 48)
+texture_filter = 1
+texture = SubResource("raccoon_portrait")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="Message" type="Label" parent="BattleArena/BattleResultLayer/ResultPanel/RaccoonMeeting"]
+theme_override_font_sizes/font_size = 14
+text = "Енотик теперь с тобой!"
+
 [node name="NextLocation" type="Label" parent="BattleArena/BattleResultLayer/ResultPanel" parent_id_path=PackedInt32Array(908138288, 93401224) index="4" unique_id=1275589704]
 visible = false
 layout_mode = 0
@@ -51,15 +80,15 @@ vertical_alignment = 1
 autowrap_mode = 3
 
 [node name="Player1" parent="BattleArena/Units" parent_id_path=PackedInt32Array(908138288, 1216214941) index="0" unique_id=476760545]
-cell = Vector2i(1, 5)
+cell = Vector2i(2, 4)
 
 [node name="Player2" parent="BattleArena/Units" parent_id_path=PackedInt32Array(908138288, 1216214941) index="1" unique_id=1560788465]
-cell = Vector2i(2, 5)
+cell = Vector2i(1, 5)
 
 [node name="Enemy1" parent="BattleArena/Units" parent_id_path=PackedInt32Array(908138288, 1216214941) index="2" unique_id=1520870055]
 cell = Vector2i(3, 4)
 max_hp = 120
-attack = 10
+attack = 84
 
 [node name="Enemy2" parent="BattleArena/Units" parent_id_path=PackedInt32Array(908138288, 1216214941) index="3" unique_id=1492892780]
 cell = Vector2i(7, 4)
@@ -72,6 +101,12 @@ cell = Vector2i(7, 5)
 max_hp = 38
 attack = 5
 reinforcement = true
+
+[node name="Scout" parent="BattleArena/Units" instance=ExtResource("5_scout")]
+team = "enemy"
+dialogue_name = "Разведчик"
+cell = Vector2i(3, 4)
+max_hp = 32
 
 [node name="Tutorial" type="CanvasLayer" parent="." unique_id=1985543371]
 layer = 95

@@ -4,6 +4,8 @@
 [ext_resource type="PackedScene" uid="uid://dsdq81px4guol" path="res://Player.tscn" id="2_bkkis"]
 [ext_resource type="Script" uid="uid://b67ir0qbajjfe" path="res://level_6.gd" id="4_traffic"]
 
+[ext_resource type="Texture2D" path="res://textures/BattleArena/obstacles/striped_barrier.png" id="5_barrier"]
+
 [node name="Level 6 (bridge)" type="Node2D" unique_id=1351706722]
 script = ExtResource("4_traffic")
 
@@ -14,6 +16,12 @@ texture = ExtResource("1_3qnwk")
 centered = false
 region_enabled = true
 region_rect = Rect2(0, 0, 3840, 720)
+
+[node name="Barrier" type="Sprite2D" parent="."]
+position = Vector2(1180, 320)
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("5_barrier")
+z_index = 339
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=2143873517]
 anchor_mode = 0

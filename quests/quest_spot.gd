@@ -29,6 +29,9 @@ func _ready() -> void:
 			trainee.frame = 1
 			trainee.position.x += 32
 			add_child(trainee)
+			var trainee_feet := $Body/Feet.duplicate() as CollisionShape2D
+			trainee_feet.position += trainee.position - $Actor.position
+			$Body.add_child(trainee_feet)
 		"kitchen":
 			$Actor.frame = 2
 			$Tag.text = "Свои на кухне" if GameState.lab_stage == "returned" else "Пересдача"
@@ -41,6 +44,7 @@ func _ready() -> void:
 			if GameState.dance_steps.is_empty():
 				queue_free()
 		"board":
+			$Body.collision_layer = 0
 			if GameState.garden_photo.is_empty():
 				queue_free()
 				return
