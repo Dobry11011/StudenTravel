@@ -100,7 +100,13 @@ func _ready() -> void:
 		if not training_battle and unit.team == "enemy":
 			unit.max_hp = maxi(1, roundi(unit.max_hp * balance.hp))
 			unit.attack = maxi(1, roundi(unit.attack * balance.attack))
-		if not training_battle and unit.team == "player" and GameState.selected_slot == GameState.CREATOR_SLOT:
+		if not training_battle and unit == striker:
+			unit.max_hp = GameState.hero_max_hp(unit.max_hp)
+			unit.attack = GameState.hero_attack(unit.attack)
+			unit.defense = GameState.hero_defense()
+			unit.crit_percent = GameState.hero_crit_percent()
+			unit.crit_multiplier = GameState.hero_crit_multiplier()
+		elif not training_battle and unit.team == "player" and GameState.selected_slot == GameState.CREATOR_SLOT:
 			unit.max_hp = 999
 			unit.attack = 999
 		unit.hp = unit.max_hp
@@ -384,11 +390,14 @@ func resolve_attack(target: Area2D) -> void:
 		resolving_strike = true
 		await actor.play_strike(target, "finisher" if finisher else mode)
 		var damage := attack_damage(actor, target, withdrawing)
+		var critical: bool = actor.crit_percent > 0 and randi_range(1, 100) <= actor.crit_percent
+		if critical:
+			damage = roundi(damage * actor.crit_multiplier)
 		if finisher:
 			finisher_used = true
 			for enemy in units:
 				enemy.marked = false
-		deal_damage(target, damage)
+		deal_damage(target, damage, critical)
 	if actor == defender and not finisher_used:
 		target.marked = true
 	await get_tree().create_timer(0.24, false).timeout
@@ -408,11 +417,14 @@ func resolve_attack(target: Area2D) -> void:
 			return
 	finish_action(actor)
 
-func deal_damage(target: Area2D, damage: int) -> void:
-	target.show_damage(damage)
+func deal_damage(target: Area2D, damage: int, critical := false) -> int:
+	if damage > 0:
+		damage = maxi(1, damage - target.defense)
+	target.show_damage(damage, critical)
 	target.take_damage(damage)
 	if target.hp == 0:
 		cancel_windup(target)
+	return damage
 
 func clear_selection() -> void:
 	for cell in highlighted_cells:
@@ -519,7 +531,7 @@ func run_enemy_turn(enemy: Area2D) -> void:
 			damage = ceili(damage / 2.0)
 		adjacent_target.face_unit(enemy)
 		await enemy.play_strike(adjacent_target, "attack")
-		deal_damage(adjacent_target, damage)
+		damage = deal_damage(adjacent_target, damage)
 		instruction_label.text = "Противник наносит %d урона" % damage
 		check_battle_result()
 		await get_tree().create_timer(0.45, false).timeout

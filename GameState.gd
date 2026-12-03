@@ -1,6 +1,13 @@
 extends Node
 
 signal money_changed(amount: int)
+signal raccoon_skin_changed
+
+const RACCOON_SKINS := {"default": Color.WHITE, "gold": Color("#ffd48e")}
+var raccoon_skin := "default":
+	set(value):
+		raccoon_skin = value if RACCOON_SKINS.has(value) else "default"
+		raccoon_skin_changed.emit()
 
 const SAVE_PATH := "user://savegame.json"
 const CREATOR_SLOT := 4
@@ -54,6 +61,39 @@ const BATTLE_ITEMS := {
 }
 
 var item_counts: Dictionary[String, int] = {}
+var equipped: Dictionary[String, String] = {}
+const EQUIPMENT := {
+	"armor": {
+		"armor_1": {"hp": 8, "defense": 3, "set": 1},
+		"armor_2": {"hp": 12, "defense": 2, "set": 2},
+		"armor_3": {"hp": 13, "defense": 3, "set": 3},
+		"armor_4": {"hp": 16, "defense": 2, "set": 4},
+		"jacket": {"hp": 15, "defense": 3},
+		"armor_6": {"hp": 20, "defense": 1},
+		"armor_7": {"hp": 9, "defense": 4},
+		"armor_8": {"hp": 22, "defense": 0},
+		"armor_9": {"hp": 12, "defense": 4},
+		"armor_10": {"hp": 18, "defense": 2},
+	},
+	"weapon": {
+		"weapon_1": {"attack": 4, "crit_percent": 12, "crit_multiplier": 1.5, "set": 1},
+		"weapon_2": {"attack": 3, "crit_percent": 18, "crit_multiplier": 1.5, "set": 2},
+		"weapon_3": {"attack": 2, "crit_percent": 15, "crit_multiplier": 1.5, "set": 3},
+		"weapon_4": {"attack": 3, "crit_percent": 15, "crit_multiplier": 1.5, "set": 4},
+		"bat": {"attack": 4, "crit_percent": 20, "crit_multiplier": 1.5},
+		"weapon_6": {"attack": 6, "crit_percent": 5, "crit_multiplier": 1.6},
+		"weapon_7": {"attack": 2, "crit_percent": 24, "crit_multiplier": 1.6},
+		"weapon_8": {"attack": 5, "crit_percent": 10, "crit_multiplier": 1.6},
+		"weapon_9": {"attack": 1, "crit_percent": 15, "crit_multiplier": 2},
+		"weapon_10": {"attack": 3, "crit_percent": 25, "crit_multiplier": 1.4},
+	},
+}
+const SET_BONUSES := {
+	1: {"hp": 5},
+	2: {"defense": 1},
+	3: {"attack": 2},
+	4: {"crit_percent": 5},
+}
 var searched_dumpsters: Array[String] = []
 var lab_stage := ""
 var dance_steps: Array[int] = []
@@ -116,6 +156,8 @@ func delete_slot(slot: int) -> bool:
 	return removed
 
 func start_new_game(slot: int, difficulty_id: int) -> void:
+	raccoon_skin = "default"
+	equipped.clear()
 	raccoon_joined = false
 	selected_slot = slot
 	difficulty = clampi(difficulty_id, 0, DIFFICULTIES.size() - 1)
@@ -132,6 +174,8 @@ func start_new_game(slot: int, difficulty_id: int) -> void:
 	save_game()
 
 func load_slot(slot: int) -> void:
+	raccoon_skin = "default"
+	equipped.clear()
 	raccoon_joined = false
 	selected_slot = clampi(slot, 1, CREATOR_SLOT)
 	current_level_name = LEVEL_ORDER[0]
@@ -176,6 +220,34 @@ func _load_quests(data: Dictionary) -> void:
 	var shot = data.get("photo", {})
 	if shot is Dictionary and shot.get("center") is float and shot.get("zoom") is float and shot.get("beat") is float:
 		garden_photo = {"center": clampf(shot.center, 0, 1), "zoom": clampf(shot.zoom, 1, 3), "beat": fposmod(shot.beat, 4.0)}
+
+func equipped_item(slot: String) -> Dictionary:
+	return EQUIPMENT[slot].get(equipped.get(slot, ""), {})
+
+func active_equipment_set() -> int:
+	var armor_set: int = equipped_item("armor").get("set", 0)
+	return armor_set if equipped_item("weapon").get("set", 0) == armor_set else 0
+
+func equipment_stat(slot: String, stat: String) -> int:
+	var bonus: Dictionary = SET_BONUSES.get(active_equipment_set(), {})
+	return int(equipped_item(slot).get(stat, 0)) + int(bonus.get(stat, 0))
+
+func hero_max_hp(base_hp: int = 85) -> int:
+	var hp := 999 if selected_slot == CREATOR_SLOT else base_hp
+	return hp + equipment_stat("armor", "hp")
+
+func hero_attack(base_attack: int = 32) -> int:
+	var attack := 999 if selected_slot == CREATOR_SLOT else base_attack
+	return attack + equipment_stat("weapon", "attack")
+
+func hero_defense() -> int:
+	return equipment_stat("armor", "defense")
+
+func hero_crit_percent() -> int:
+	return equipment_stat("weapon", "crit_percent")
+
+func hero_crit_multiplier() -> float:
+	return float(equipped_item("weapon").get("crit_multiplier", 1.0))
 
 func buy_battle_item(item_id: String) -> bool:
 	if not BATTLE_ITEMS.has(item_id) or not item_counts.has(item_id):
@@ -259,6 +331,8 @@ func save_game() -> void:
 		"raccoon_joined": raccoon_joined,
 		"unlocked_levels": unlocked_levels,
 		"item_counts": item_counts,
+		"equipped": equipped,
+		"raccoon_skin": raccoon_skin,
 		"money": money,
 		"searched_dumpsters": searched_dumpsters,
 		"quests": {"lab": lab_stage, "dance": dance_steps, "matched": dance_matched,
@@ -290,6 +364,14 @@ func load_game(path: String) -> void:
 	item_counts.assign(DIFFICULTIES[difficulty].items)
 
 	var saved_money: Variant = save_data.get("money", 0)
+	equipped.clear()
+	var saved_equipment: Variant = save_data.get("equipped", {})
+	raccoon_skin = str(save_data.get("raccoon_skin", "default"))
+	if saved_equipment is Dictionary:
+		for slot in EQUIPMENT:
+			var id: Variant = saved_equipment.get(slot)
+			if id is String and EQUIPMENT[slot].has(id):
+				equipped[slot] = id
 	if saved_money is int or saved_money is float:
 		money = maxi(int(saved_money), 0)
 	var saved_dumpsters: Variant = save_data.get("searched_dumpsters", [])

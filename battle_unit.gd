@@ -12,6 +12,9 @@ var pose_tween: Tween
 @export var cell := Vector2i.ZERO
 @export var max_hp := 100
 @export var attack := 10
+var defense := 0
+var crit_percent := 0
+var crit_multiplier := 1.0
 @export var reinforcement := false
 @export var enemy_style := EnemyStyle.STANDARD
 var threatened_cells: Array[Vector2i] = []
@@ -88,6 +91,7 @@ func set_pose(pose: Pose) -> void:
 		_: sprite.rotation = 0.0
 
 func use_raccoon_appearance() -> void:
+	sprite.self_modulate = GameState.RACCOON_SKINS[GameState.raccoon_skin]
 	sprite.texture = preload("res://textures/raccoon/combat.png")
 	sprite.scale = Vector2(0.24, 0.42)
 	rest_pose()
@@ -181,13 +185,13 @@ func take_damage(damage: int) -> void:
 	update_stats_label()
 	play_hit()
 
-func show_damage(damage: int) -> void:
+func show_damage(damage: int, critical := false) -> void:
 	if damage_tween != null and damage_tween.is_valid():
 		damage_tween.kill()
 
-	damage_label.text = "-%d" % damage
+	damage_label.text = "Крит! −%d" % damage if critical else "-%d" % damage
 	damage_label.position = Vector2(-30, -58)
-	damage_label.modulate = Color(1.0, 0.1, 0.1, 1.0)
+	damage_label.modulate = Color.GOLD if critical else Color(1.0, 0.1, 0.1, 1.0)
 	damage_label.visible = true
 
 	damage_tween = create_tween()

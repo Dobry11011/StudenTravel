@@ -21,6 +21,10 @@ var close_button: Button
 var details: ScrollContainer
 var description: Label
 var slots: Array[Button] = []
+var equipment_buttons: Dictionary[String, OptionButton] = {}
+var character_stats := Label.new()
+var raccoon_portrait := TextureRect.new()
+var skin_slot := OptionButton.new()
 var displayed_counts: Dictionary[String, int] = {}
 var quantity_font := SystemFont.new()
 var paused_by_inventory := false
@@ -91,7 +95,7 @@ func _ready() -> void:
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var aspect := AspectRatioContainer.new()
-	aspect.ratio = 1.25
+	aspect.ratio = 1.78
 	aspect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(aspect)
 	aspect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -100,11 +104,16 @@ func _ready() -> void:
 	aspect.offset_right = -12
 	aspect.offset_bottom = -12
 
+	var layout := HBoxContainer.new()
+	layout.add_theme_constant_override("separation", 10)
+	aspect.add_child(layout)
 	frame = TextureRect.new()
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.size_flags_stretch_ratio = 2.4
 	frame.texture = FRAME
 	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	aspect.add_child(frame)
+	layout.add_child(frame)
 
 	close_button = Button.new()
 	close_button.flat = true
@@ -127,6 +136,57 @@ func _ready() -> void:
 	description.add_theme_font_override("font", ThemeDB.fallback_font)
 	description.add_theme_font_size_override("font_size", 15)
 	details.add_child(description)
+
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	panel.add_child(column)
+	character_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	character_stats.add_theme_font_override("font", ThemeDB.fallback_font)
+	character_stats.add_theme_font_size_override("font_size", 18)
+	column.add_child(character_stats)
+	var portraits := HBoxContainer.new()
+	portraits.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(portraits)
+	var portrait := TextureRect.new()
+	portrait.texture = preload("res://textures/Player/Idle_Down/image-Photoroom (3)_57.png")
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	portrait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	portrait.size_flags_stretch_ratio = 1.4
+	portraits.add_child(portrait)
+	var walk := preload("res://textures/raccoon/walk.png")
+	var front := AtlasTexture.new()
+	front.atlas = walk
+	var cell := walk.get_size() / 4
+	front.region = Rect2(Vector2(0, cell.y * 3), cell)
+	front.filter_clip = true
+	raccoon_portrait.texture = front
+	raccoon_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	raccoon_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	raccoon_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	raccoon_portrait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	portraits.add_child(raccoon_portrait)
+	_add_equipment_slot("armor", column)
+	_add_equipment_slot("weapon", column)
+	var skin_label := Label.new()
+	skin_label.text = "Скин енота"
+	skin_label.add_theme_font_override("font", ThemeDB.fallback_font)
+	column.add_child(skin_label)
+	skin_slot.add_theme_font_override("font", ThemeDB.fallback_font)
+	for id in GameState.RACCOON_SKINS:
+		skin_slot.add_item("Обычный" if id == "default" else "Золотистый")
+		skin_slot.set_item_metadata(skin_slot.item_count - 1, id)
+	column.add_child(skin_slot)
+	skin_slot.item_selected.connect(func(index: int) -> void:
+		GameState.raccoon_skin = skin_slot.get_item_metadata(index)
+		_refresh_skin()
+		GameState.save_game()
+	)
 
 	get_tree().scene_changed.connect(_on_scene_changed)
 	_on_scene_changed()
@@ -156,6 +216,11 @@ func _update_balance(amount: int) -> void:
 
 
 func _open() -> void:
+	_refresh_skin()
+	_update_character_stats()
+	for slot in equipment_buttons:
+		var ids: Array = GameState.EQUIPMENT[slot].keys()
+		equipment_buttons[slot].select(ids.find(GameState.equipped.get(slot, "")) + 1)
 	if displayed_counts != GameState.item_counts:
 		for slot in slots:
 			slot.hide()
@@ -166,7 +231,7 @@ func _open() -> void:
 			var count: int = displayed_counts[item_id]
 			if count > 0:
 				_add_slot(item_id, count, slots.size())
-	description.text = "Инвентарь пуст" if slots.is_empty() else "Выберите предмет"
+	description.text = "Выберите предмет или экипировку"
 	details.scroll_vertical = 0
 
 	open_button.hide()
@@ -223,6 +288,74 @@ func _add_slot(item_id: String, count: int, index: int) -> void:
 	quantity.add_theme_constant_override("outline_size", 5)
 	slot.add_child(quantity)
 	quantity.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 5)
+
+
+func _add_equipment_slot(slot: String, column: VBoxContainer) -> void:
+	var label := Label.new()
+	label.text = "Броня" if slot == "armor" else "Оружие"
+	label.add_theme_font_override("font", ThemeDB.fallback_font)
+	label.add_theme_font_size_override("font_size", 16)
+	column.add_child(label)
+	var button := OptionButton.new()
+	button.fit_to_longest_item = false
+	button.add_theme_font_override("font", ThemeDB.fallback_font)
+	button.add_theme_font_size_override("font_size", 16)
+	button.add_item("Пусто")
+	for id in GameState.EQUIPMENT[slot]:
+		var item: Dictionary = GameState.EQUIPMENT[slot][id]
+		var index := button.item_count
+		var title: String = item.get("name", "%s №%02d" % [label.text, index])
+		var stats: String
+		if slot == "armor":
+			stats = "+%d HP, +%d к защите" % [item.hp, item.defense]
+		else:
+			stats = "+%d к атаке, шанс крита %d%%, урон ×%s" % [item.attack, item.crit_percent, str(item.crit_multiplier).replace(".", ",")]
+		if item.has("set"):
+			title += " · комплект %d" % item.set
+			stats += "\nБонус пары: " + _set_bonus_text(item.set)
+		button.add_item(title)
+		button.set_item_metadata(index, id)
+		button.get_popup().set_item_tooltip(index, stats)
+	column.add_child(button)
+	equipment_buttons[slot] = button
+	button.item_selected.connect(func(index: int) -> void:
+		if index > 0:
+			GameState.equipped[slot] = button.get_item_metadata(index)
+			description.text = "%s · %s" % [button.get_item_text(index), button.get_popup().get_item_tooltip(index)]
+		else:
+			GameState.equipped.erase(slot)
+			description.text = "%s · пусто" % label.text
+		_update_character_stats()
+		GameState.save_game()
+	)
+
+
+func _refresh_skin() -> void:
+	skin_slot.select(GameState.RACCOON_SKINS.keys().find(GameState.raccoon_skin))
+	raccoon_portrait.self_modulate = GameState.RACCOON_SKINS[GameState.raccoon_skin]
+
+
+func _update_character_stats() -> void:
+	character_stats.text = "Макс. здоровье: %d\nАтака: %d\nЗащита: %d" % [
+		GameState.hero_max_hp(), GameState.hero_attack(), GameState.hero_defense()
+	]
+	character_stats.text += "\nШанс крита: %d%%\nКрит. урон: ×%s" % [
+		GameState.hero_crit_percent(), str(GameState.hero_crit_multiplier()).replace(".", ",")
+	]
+	var active_set := GameState.active_equipment_set()
+	if active_set > 0:
+		character_stats.text += "\nКомплект %d\n%s" % [active_set, _set_bonus_text(active_set)]
+
+
+func _set_bonus_text(set_id: int) -> String:
+	var bonus: Dictionary = GameState.SET_BONUSES[set_id]
+	if bonus.has("hp"):
+		return "+%d HP" % bonus.hp
+	if bonus.has("defense"):
+		return "+%d к защите" % bonus.defense
+	if bonus.has("attack"):
+		return "+%d к атаке" % bonus.attack
+	return "+%d п. п. к шансу крита" % bonus.crit_percent
 
 
 func _place(control: Control, bounds: Rect2) -> void:

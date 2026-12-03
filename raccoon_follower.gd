@@ -28,7 +28,13 @@ func end_lead() -> void:
 
 
 func _ready() -> void:
+	GameState.raccoon_skin_changed.connect(_refresh_skin)
+	_refresh_skin()
 	set_physics_process(GameState.has_raccoon_companion())
+
+
+func _refresh_skin() -> void:
+	self_modulate = GameState.RACCOON_SKINS[GameState.raccoon_skin]
 
 
 func _physics_process(delta: float) -> void:
