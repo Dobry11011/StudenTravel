@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://c6t6pn2jj6p7k"]
 
+[ext_resource type="Script" path="res://playlist_menu.gd" id="playlist"]
+
 [ext_resource type="Texture2D" uid="uid://bt6mq6thhssx1" path="res://textures/globalMap/map.jpg" id="1_b0a66"]
 [ext_resource type="Script" uid="uid://dwyomlplxm4mt" path="res://global_map.gd" id="1_dgamk"]
 
@@ -92,12 +94,15 @@ shape = SubResource("RectangleShape2D_u6qxh")
 
 [node name="ShopLayer" type="CanvasLayer" parent="."]
 
-[node name="MainMenuButton" type="Button" parent="ShopLayer"]
+[node name="MainMenuButton" type="MenuButton" parent="ShopLayer"]
 offset_left = 12.0
 offset_top = 12.0
 offset_right = 204.0
 offset_bottom = 56.0
-text = "В главное меню"
+text = "Меню"
+flat = false
+script = ExtResource("playlist")
+include_main_menu = true
 
 [node name="ShopButton" type="Button" parent="ShopLayer"]
 anchor_left = 1.0
@@ -125,5 +130,5 @@ horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
 
-[connection signal="pressed" from="ShopLayer/MainMenuButton" to="." method="_on_main_menu_button_pressed"]
+[connection signal="main_menu_requested" from="ShopLayer/MainMenuButton" to="." method="_on_main_menu_button_pressed"]
 [connection signal="pressed" from="ShopLayer/ShopButton" to="." method="_on_shop_button_pressed"]

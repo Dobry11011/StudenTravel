@@ -132,6 +132,15 @@ func _ready() -> void:
 	talk_button.size = Vector2(surrender_button.size.x, 45)
 	menu_panel.add_child(talk_button)
 	talk_button.pressed.connect(_open_conversations)
+	var playlist_button := preload("res://playlist_menu.gd").new()
+	playlist_button.playlists_only = true
+	playlist_button.text = "Плейлисты"
+	playlist_button.flat = false
+	playlist_button.position = talk_button.position + Vector2(0, talk_button.size.y + 6)
+	playlist_button.size = talk_button.size
+	menu_panel.offset_top -= 30
+	menu_panel.offset_bottom += 30
+	menu_panel.add_child(playlist_button)
 	items_button.pressed.connect(_on_items_pressed)
 	for id in item_buttons:
 		var button: Button = item_buttons[id]

@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://dsdq81px4guol"]
 
+[ext_resource type="Script" path="res://playlist_menu.gd" id="playlist"]
+
 [ext_resource type="Script" uid="uid://cbvgj3r34c2kj" path="res://Player.gd" id="1_rv870"]
 [ext_resource type="Script" path="res://raccoon_follower.gd" id="raccoon_script"]
 [ext_resource type="Texture2D" path="res://textures/raccoon/walk.png" id="raccoon_walk"]
@@ -198,6 +200,15 @@ hframes = 2
 vframes = 2
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1832085086]
+
+[node name="MenuButton" type="MenuButton" parent="CanvasLayer"]
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 160.0
+offset_bottom = 56.0
+text = "Меню"
+flat = false
+script = ExtResource("playlist")
 
 [node name="PetButton" type="Button" parent="CanvasLayer"]
 visible = false
