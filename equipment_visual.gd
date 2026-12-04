@@ -1,11 +1,40 @@
 extends Node2D
-## A paper doll anchored to the torso and grip in the original sprite frames.
+## Replaces the hero's clothing on the base sprite and draws held gear at the grip.
 
 enum View { WORLD, PORTRAIT, BATTLE, PETTING }
-enum Facing { FRONT, SIDE, BACK }
 
-const ARMOR := preload("res://textures/Player/armor.svg")
-const WEAPONS := preload("res://textures/Player/weapons.svg")
+const SHEET := preload("res://textures/Player/campus_equipment.png")
+const TILE := 96
+const WALK_MAP := preload("res://textures/Player/outfit_walk_uv.png")
+const COMBAT_MAP := preload("res://textures/Player/outfit_combat_uv.png")
+const PETTING_MAP := preload("res://textures/Player/outfit_petting_uv.png")
+# Unique world frames are packed left to right in seven columns.
+const WORLD_FRAMES := {
+	&"idle_down": [0, 1, 2, 3, 2, 1], &"idle_side": [4], &"idle_up": [5],
+	&"walk_down": [6, 7, 8, 9, 10, 9, 8, 7], &"walk_side": [11, 12, 13, 14, 15, 14, 13, 12],
+	&"walk_up": [16, 17, 18, 19, 20, 19, 18, 17],
+}
+# Icons occupy the first two rows, followed by three garment views and the helmet.
+static func item_icon(slot: String, index: int) -> AtlasTexture:
+	var icon := AtlasTexture.new()
+	icon.atlas = SHEET
+	icon.region = Rect2(index * TILE, (0 if slot == "armor" else 1) * TILE, TILE, TILE)
+	icon.filter_clip = true
+	return icon
+
+const BATTLE_HELMET := [
+	Vector2(111, 21), Vector2(117, 28), Vector2(119, 32), Vector2(130, 41),
+	Vector2(114, 38), Vector2(80, 46), Vector2(106, 71), Vector2(96, 43),
+	Vector2(98, 46), Vector2(88, 70), Vector2(82, 115), Vector2(79, 141),
+]
+# Display size and grip within each square tile, in the same order as the sheet.
+const HELD_SIZES := [48, 25, 30, 30, 24, 34, 41, 25, 42, 33]
+const GRIPS := [
+	Vector2(0.52, 0.19), Vector2(0.34, 0.65), Vector2(0.20, 0.64),
+	Vector2(0.22, 0.68), Vector2(0.18, 0.60), Vector2(0.18, 0.66),
+	Vector2(0.20, 0.80), Vector2(0.18, 0.65), Vector2(0.32, 0.75),
+	Vector2(0.20, 0.68),
+]
 
 # Each battle pose has a chest, grip, torso angle and weapon angle.
 # Coordinates refer to a 224 x 192 reference cell, before the board stretches it.
@@ -25,6 +54,7 @@ const BATTLE_POSES := [
 ]
 
 var view: View
+var outfit_material := ShaderMaterial.new()
 
 func _init(display: View = View.WORLD) -> void:
 	view = display
@@ -32,14 +62,43 @@ func _init(display: View = View.WORLD) -> void:
 
 func _ready() -> void:
 	var host := get_parent()
+	outfit_material.shader = preload("res://outfit.gdshader")
+	outfit_material.set_shader_parameter("fabric", preload("res://textures/Player/outfit_fabric.png"))
+	var pose_map := WALK_MAP
+	if view == View.BATTLE:
+		pose_map = COMBAT_MAP
+	elif view == View.PETTING:
+		pose_map = PETTING_MAP
+	else:
+		outfit_material.set_shader_parameter("map_scale", Vector2(1.0 / 7, 1.0 / 3))
+	outfit_material.set_shader_parameter("pose_map", pose_map)
 	if host is AnimatedSprite2D:
-		host.animation_changed.connect(queue_redraw)
-		host.frame_changed.connect(queue_redraw)
+		host.animation_changed.connect(_world_frame_changed)
+		host.frame_changed.connect(_world_frame_changed)
+		_world_frame_changed()
 	elif host is Sprite2D:
 		host.frame_changed.connect(queue_redraw)
 	elif host is Control:
 		host.resized.connect(queue_redraw)
-	GameState.equipment_changed.connect(queue_redraw)
+	GameState.equipment_changed.connect(_refresh_outfit)
+	_refresh_outfit()
+
+func _world_frame_changed() -> void:
+	var host := get_parent() as AnimatedSprite2D
+	var sequence: Array = WORLD_FRAMES[host.animation]
+	var cell: int = sequence[host.frame]
+	outfit_material.set_shader_parameter("map_offset", Vector2(cell % 7 / 7.0, floorf(cell / 7.0) / 3.0))
+	queue_redraw()
+
+func _refresh_outfit() -> void:
+	var armor := GameState.equipped_item("armor")
+	var host := get_parent() as CanvasItem
+	if armor.is_empty():
+		host.material = null
+	else:
+		outfit_material.set_shader_parameter("outfit", int(armor.sprite))
+		host.material = outfit_material
+	queue_redraw()
 
 func _draw() -> void:
 	if GameState.equipped.is_empty():
@@ -56,7 +115,7 @@ func _draw() -> void:
 			var sprite := get_parent() as Sprite2D
 			var pose: Array = BATTLE_POSES[sprite.frame]
 			var cell_scale := sprite.get_rect().size / Vector2(224, 192)
-			_draw_gear(Vector2.ZERO, cell_scale, sprite.flip_h, Facing.FRONT,
+			_draw_gear(Vector2.ZERO, cell_scale, sprite.flip_h,
 				pose[0] - Vector2(112, 96), pose[1] - Vector2(112, 96),
 				Vector2(0.94, 1.13), pose[2], pose[3])
 		View.PETTING:
@@ -64,18 +123,16 @@ func _draw() -> void:
 			var standing := pair.frame == 0
 			var chest := Vector2(41, 79) if standing else Vector2(42, 87)
 			var grip := Vector2(39, 87) if standing else Vector2(47, 94)
-			_draw_gear(Vector2.ZERO, Vector2.ONE, pair.flip_h, Facing.SIDE,
+			_draw_gear(Vector2.ZERO, Vector2.ONE, pair.flip_h,
 				chest - Vector2(64, 64), grip - Vector2(64, 64), Vector2(0.60, 0.60),
 				0.24, -0.65)
 
 func _world_pose(animation: StringName, frame: int, flipped: bool, origin: Vector2, fit: Vector2) -> void:
-	var facing := Facing.FRONT
 	var chest := Vector2(37, 84)
 	var hand := Vector2(60, 102)
 	var angle := 0.40
 	var step := mini(frame, 8 - frame)
 	if animation.ends_with("side"):
-		facing = Facing.SIDE
 		chest = Vector2(39, 86)
 		hand = Vector2(31, 108)
 		angle = -0.56
@@ -83,7 +140,6 @@ func _world_pose(animation: StringName, frame: int, flipped: bool, origin: Vecto
 			hand.x = [51, 25, 30, 34, 36][step]
 			hand.y = [101, 107, 107, 108, 108][step]
 	elif animation.ends_with("up"):
-		facing = Facing.BACK
 		hand = Vector2(11, 99)
 		angle = -0.44
 	if animation == &"walk_down":
@@ -91,20 +147,27 @@ func _world_pose(animation: StringName, frame: int, flipped: bool, origin: Vecto
 		hand.y = [103, 103, 106, 104, 104][step]
 	if animation.begins_with("walk"):
 		chest.y += [2, 1, 0, 1, 2][step]
-	_draw_gear(origin, fit, flipped, facing, chest - Vector2(36, 72),
+	_draw_gear(origin, fit, flipped, chest - Vector2(36, 72),
 		hand - Vector2(36, 72), Vector2.ONE, 0.0, angle)
 
-func _draw_gear(origin: Vector2, fit: Vector2, flipped: bool, facing: Facing,
+func _draw_gear(origin: Vector2, fit: Vector2, flipped: bool,
 		chest: Vector2, hand: Vector2, gear_scale: Vector2, torso_angle: float, weapon_angle: float) -> void:
 	var mirror := Vector2(-1, 1) if flipped else Vector2.ONE
 	var layout := Transform2D(0.0, fit * mirror, 0.0, origin)
 	var armor := GameState.equipped_item("armor")
-	if not armor.is_empty():
-		draw_set_transform_matrix(layout * Transform2D(torso_angle, gear_scale, 0.0, chest))
-		draw_texture_rect_region(ARMOR, Rect2(-18, -19, 36, 38),
-			Rect2(facing * 36, int(armor.style) * 38, 36, 38), armor.color)
+	if armor.get("sprite", -1) == 0:
+		var head := chest + Vector2(0, -62) * gear_scale
+		if view == View.BATTLE:
+			head = BATTLE_HELMET[(get_parent() as Sprite2D).frame] - Vector2(112, 92)
+		elif view == View.PETTING:
+			head = chest + Vector2(6, -40)
+		draw_set_transform_matrix(layout * Transform2D(torso_angle, gear_scale, 0.0, head))
+		draw_texture_rect_region(SHEET, Rect2(-39, -39, 78, 78),
+			Rect2(0, 5 * TILE, TILE, TILE))
 	var weapon := GameState.equipped_item("weapon")
 	if not weapon.is_empty():
-		draw_set_transform_matrix(layout * Transform2D(weapon_angle, gear_scale, 0.0, hand))
-		draw_texture_rect_region(WEAPONS, Rect2(-12, -46, 24, 52),
-			Rect2(int(weapon.sprite) * 24, 0, 24, 52))
+		var index := int(weapon.sprite)
+		var extent := Vector2.ONE * float(HELD_SIZES[index])
+		draw_set_transform_matrix(layout * Transform2D(weapon_angle * 0.45, gear_scale, 0.0, hand))
+		draw_texture_rect_region(SHEET, Rect2(-GRIPS[index] * extent, extent),
+			Rect2(index * TILE, TILE, TILE, TILE))

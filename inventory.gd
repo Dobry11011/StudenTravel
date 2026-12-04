@@ -293,6 +293,7 @@ func _add_equipment_slot(slot: String, column: VBoxContainer) -> void:
 	column.add_child(label)
 	var button := OptionButton.new()
 	button.fit_to_longest_item = false
+	button.add_theme_constant_override("icon_max_width", 26)
 	button.add_theme_font_override("font", ThemeDB.fallback_font)
 	button.add_theme_font_size_override("font_size", 16)
 	button.add_item("Пусто")
@@ -308,7 +309,8 @@ func _add_equipment_slot(slot: String, column: VBoxContainer) -> void:
 		if item.has("set"):
 			title += " · комплект %d" % item.set
 			stats += "\nБонус пары: " + _set_bonus_text(item.set)
-		button.add_item(title)
+		button.add_icon_item(preload("res://equipment_visual.gd").item_icon(slot, item.sprite), title)
+		button.get_popup().set_item_icon_max_width(index, 28)
 		button.set_item_metadata(index, id)
 		button.get_popup().set_item_tooltip(index, stats)
 	column.add_child(button)
