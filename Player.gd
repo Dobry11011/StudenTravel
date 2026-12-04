@@ -1,6 +1,8 @@
 extends CharacterBody2D
 
 const SPEED = 150.0
+const Gear := preload("res://equipment_visual.gd")
+var equipment_visual := Gear.new()
 
 @onready var animated_sprite = $AnimatedSprite2D
 @onready var joystick = $CanvasLayer/Joystick
@@ -15,6 +17,8 @@ var interaction_targets: Array[Area2D] = []
 
 
 func _ready() -> void:
+	animated_sprite.add_child(equipment_visual)
+	petting_pair.add_child(Gear.new(Gear.View.PETTING))
 	pet_button.visible = GameState.has_raccoon_companion()
 
 
@@ -28,6 +32,7 @@ func _on_pet_pressed() -> void:
 	# Anchor the student's shoes in the shared frames at the player's feet.
 	var side := -1.0 if petting_pair.flip_h else 1.0
 	petting_pair.position = player_collider.position + Vector2(side * 17.0, -33.0)
+	petting_pair.texture = GameState.raccoon_texture("petting")
 	petting_pair.frame = 0
 	petting_pair.show()
 	animated_sprite.hide()
@@ -103,6 +108,7 @@ func _update_npc_depth() -> void:
 
 
 func choose_animation(dir: Vector2):
+	var was_flipped: bool = animated_sprite.flip_h
 	if abs(dir.x) > abs(dir.y):
 		animated_sprite.play("walk_side")
 		
@@ -117,6 +123,8 @@ func choose_animation(dir: Vector2):
 		else:
 			animated_sprite.play("walk_up")
 			last_direction = "up"
+	if animated_sprite.flip_h != was_flipped:
+		equipment_visual.queue_redraw()
 
 
 func play_idle_animation():

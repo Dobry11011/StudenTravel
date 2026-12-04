@@ -3,11 +3,18 @@ extends CanvasLayer
 const Picture := preload("res://quests/garden_picture.gd")
 const Dance := preload("res://quests/dance_game.gd")
 const Dialogue := preload("res://dialogues/campus_dialogues.gd")
+const CAMPUS := preload("res://textures/campus_npcs.png")
+const CAMPUS_FRAMES := {
+	"Исаев": 0, "Первокурсник": 1, "Даня": 2, "Староста": 3,
+	"Преподаватель на пересдаче": 4, "Хореограф": 5,
+}
 
 @onready var title: Label = $Shade/Card/Content/Title
 @onready var speech: Label = $Shade/Card/Content/Speech
 @onready var activity: VBoxContainer = $Shade/Card/Content/Activity
 @onready var actions: HFlowContainer = $Shade/Card/Content/Actions
+@onready var dialogue_frame: TextureRect = $Shade/Dialogue/Frame
+var portraits: Dictionary[String, Texture2D] = {}
 var picture: Picture
 
 func _ready() -> void:
@@ -21,19 +28,42 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		queue_free()
 
-func page(heading: String, body: String) -> void:
-	title.text = heading
-	speech.text = body
+func page(heading: String, body: String, speaker := "") -> void:
 	for box in [activity, actions]:
 		for child in box.get_children():
 			box.remove_child(child)
 			child.queue_free()
 
+	var is_dialogue := speaker != ""
+	$Shade/Card.visible = not is_dialogue
+	$Shade/Dialogue.visible = is_dialogue
+	$Shade.color.a = 0.35 if is_dialogue else 0.8
+	if is_dialogue:
+		title = dialogue_frame.get_node("Title")
+		speech = dialogue_frame.get_node("Scroll/Content/Speech")
+		actions = dialogue_frame.get_node("Scroll/Content/Actions")
+		dialogue_frame.get_node("Scroll").scroll_vertical = 0
+		var portrait: TextureRect = dialogue_frame.get_node("Portrait")
+		portrait.texture = portraits.get(speaker)
+		if portrait.texture == null and CAMPUS_FRAMES.has(speaker):
+			var atlas := AtlasTexture.new()
+			atlas.atlas = CAMPUS
+			atlas.region = Rect2(CAMPUS_FRAMES[speaker] * 40, 0, 40, 64)
+			portrait.texture = atlas
+		portrait.get_node("Initial").text = heading.left(1) if portrait.texture == null else ""
+	else:
+		title = $Shade/Card/Content/Title
+		speech = $Shade/Card/Content/Speech
+		actions = $Shade/Card/Content/Actions
+	title.text = heading
+	speech.text = body
+
 func choice(label: String, pressed: Callable) -> Button:
 	var button := Button.new()
 	button.text = label
-	button.custom_minimum_size = Vector2(0, 46)
-	button.add_theme_font_size_override("font_size", 15)
+	var dialogue := dialogue_frame.is_visible_in_tree()
+	button.custom_minimum_size.y = 36 if dialogue else 46
+	button.add_theme_font_size_override("font_size", 14 if dialogue else 15)
 	button.pressed.connect(pressed)
 	actions.add_child(button)
 	if actions.get_child_count() == 1:
@@ -47,7 +77,7 @@ func converse(names: PackedStringArray, place: String) -> void:
 	if names.size() == 1:
 		talk(names[0])
 		return
-	page(place, "С кем заговорить?")
+	page(place, "С кем заговорить?", place if place != "" else "Группа")
 	for person in names:
 		choice(person, talk.bind(person, converse.bind(names, place)))
 	back("Уйти")
@@ -55,7 +85,7 @@ func converse(names: PackedStringArray, place: String) -> void:
 func talk(person: String, previous := Callable(), question := "") -> void:
 	var lines: Array = Dialogue.PEOPLE[person]
 	var replies: Dictionary = lines[1]
-	page(person, replies.get(question, lines[0]))
+	page(person, replies.get(question, lines[0]), person)
 	for topic: String in replies:
 		if topic != question:
 			choice(topic, talk.bind(person, previous, topic))
@@ -77,7 +107,7 @@ func start(role: String) -> void:
 		"board": board()
 
 func lab_student() -> void:
-	page("Лаба за прошлый год", "")
+	page("Лаба за прошлый год", "", "Даня")
 	match GameState.lab_stage:
 		"":
 			speech.text = "Студент рвётся на пару. «У кого есть лабы за прошлый год? Тетрадь с лиловой обложкой. Последний раз видел её в сквере»."
@@ -112,21 +142,21 @@ func keep_notebook() -> void:
 
 func kitchen() -> void:
 	if GameState.lab_stage == "returned":
-		page("Свои на кухне", "Студент освобождает тебе стул. На плите шипит сковородка. «За ту лабу — первая порция тебе. С луком будешь?»")
+		page("Свои на кухне", "Студент освобождает тебе стул. На плите шипит сковородка. «За ту лабу — первая порция тебе. С луком будешь?»", "Даня")
 		choice("С луком!", kitchen_reply.bind("«Тогда бери вот эту, с румяным краем. Я тебе специально оставил»."))
 		choice("Мне без лука", kitchen_reply.bind("«Тут отдельно отложено. Я соседей на кухне знаю, всегда делаю две сковородки»."))
 	else:
-		page("Вечерняя пересдача", "Ты разворачиваешь шпаргалку. Препод поправляет очки. «Красивый почерк. Мой. А теперь объясни вторую строчку своими словами».")
+		page("Вечерняя пересдача", "Ты разворачиваешь шпаргалку. Препод поправляет очки. «Красивый почерк. Мой. А теперь объясни вторую строчку своими словами».", "Преподаватель на пересдаче")
 		choice("Спросить преподавателя", talk.bind("Преподаватель на пересдаче", kitchen))
 	back()
 
 func kitchen_reply(reply: String) -> void:
-	page("Даня", reply)
+	page("Даня", reply, "Даня")
 	choice("Поговорить о тетради", talk.bind("Даня", kitchen))
 	back("Спасибо!")
 
 func photo_order() -> void:
-	page("Фото для отчёта", "Староста протягивает камеру. «Для стенда в общаге нужен приличный кадр. Исаев репетирует с первокурсником в сквере».")
+	page("Фото для отчёта", "Староста протягивает камеру. «Для стенда в общаге нужен приличный кадр. Исаев репетирует с первокурсником в сквере».", "Староста")
 	if not GameState.photo_requested:
 		choice("Взять камеру", accept_camera)
 	else:
@@ -140,7 +170,7 @@ func accept_camera() -> void:
 	photo_order()
 
 func garden() -> void:
-	page("Репетиция в сквере", "Исаев поправляет лямку рюкзака. «Сначала танцуем или снимаем? Староста просила фото для стенда в общаге».")
+	page("Репетиция в сквере", "Исаев поправляет лямку рюкзака. «Сначала танцуем или снимаем? Староста просила фото для стенда в общаге».", "Исаев")
 	choice("Учить движения", dance.bind(false))
 	choice("Ещё дубль" if not GameState.garden_photo.is_empty() else "Снять для стенда", camera)
 	choice("Спросить Исаева", talk.bind("Исаев", garden))
@@ -148,7 +178,7 @@ func garden() -> void:
 	back()
 
 func dance_offer() -> void:
-	page("Исаев ставит номер", "«Я мастер тиктоника. Смотри на ноги, запоминай три движения и повторяй. В общаге покажем номер вместе».")
+	page("Исаев ставит номер", "«Я мастер тиктоника. Смотри на ноги, запоминай три движения и повторяй. В общаге покажем номер вместе».", "Исаев")
 	choice("Репетировать", dance.bind(false))
 	choice("Про тиктоник", talk.bind("Исаев", dance_offer))
 	back()

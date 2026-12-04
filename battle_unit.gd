@@ -6,6 +6,7 @@ const FALL_DURATION := 0.5
 const ENEMY_FRAME_SIZE := Vector2i(96, 144)
 @onready var sprite: Sprite2D = $Sprite2D
 var pose_tween: Tween
+var hero_equipment: Node2D
 
 @export_enum("player", "enemy") var team := "player"
 @export var dialogue_name := ""
@@ -91,14 +92,21 @@ func set_pose(pose: Pose) -> void:
 		_: sprite.rotation = 0.0
 
 func use_raccoon_appearance() -> void:
-	sprite.self_modulate = GameState.RACCOON_SKINS[GameState.raccoon_skin]
-	sprite.texture = preload("res://textures/raccoon/combat.png")
+	sprite.self_modulate = GameState.raccoon_tint()
+	sprite.texture = GameState.raccoon_texture("combat")
 	sprite.scale = Vector2(0.24, 0.42)
 	rest_pose()
+
+func show_hero_equipment() -> void:
+	var gear := preload("res://equipment_visual.gd")
+	hero_equipment = gear.new(gear.View.BATTLE)
+	sprite.add_child(hero_equipment)
 
 func face_unit(other: Area2D) -> void:
 	if other.position.x != position.x:
 		sprite.flip_h = other.position.x < position.x
+		if hero_equipment:
+			hero_equipment.queue_redraw()
 
 func reset_pose_tween() -> void:
 	if pose_tween:

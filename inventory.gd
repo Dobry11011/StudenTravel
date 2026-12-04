@@ -159,13 +159,8 @@ func _ready() -> void:
 	portrait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	portrait.size_flags_stretch_ratio = 1.4
 	portraits.add_child(portrait)
-	var walk := preload("res://textures/raccoon/walk.png")
-	var front := AtlasTexture.new()
-	front.atlas = walk
-	var cell := walk.get_size() / 4
-	front.region = Rect2(Vector2(0, cell.y * 3), cell)
-	front.filter_clip = true
-	raccoon_portrait.texture = front
+	var gear := preload("res://equipment_visual.gd")
+	portrait.add_child(gear.new(gear.View.PORTRAIT))
 	raccoon_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	raccoon_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	raccoon_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -179,7 +174,7 @@ func _ready() -> void:
 	column.add_child(skin_label)
 	skin_slot.add_theme_font_override("font", ThemeDB.fallback_font)
 	for id in GameState.RACCOON_SKINS:
-		skin_slot.add_item("Обычный" if id == "default" else "Золотистый")
+		skin_slot.add_item(GameState.RACCOON_SKINS[id])
 		skin_slot.set_item_metadata(skin_slot.item_count - 1, id)
 	column.add_child(skin_slot)
 	skin_slot.item_selected.connect(func(index: int) -> void:
@@ -320,10 +315,10 @@ func _add_equipment_slot(slot: String, column: VBoxContainer) -> void:
 	equipment_buttons[slot] = button
 	button.item_selected.connect(func(index: int) -> void:
 		if index > 0:
-			GameState.equipped[slot] = button.get_item_metadata(index)
+			GameState.equip(slot, button.get_item_metadata(index))
 			description.text = "%s · %s" % [button.get_item_text(index), button.get_popup().get_item_tooltip(index)]
 		else:
-			GameState.equipped.erase(slot)
+			GameState.equip(slot, "")
 			description.text = "%s · пусто" % label.text
 		_update_character_stats()
 		GameState.save_game()
@@ -332,7 +327,8 @@ func _add_equipment_slot(slot: String, column: VBoxContainer) -> void:
 
 func _refresh_skin() -> void:
 	skin_slot.select(GameState.RACCOON_SKINS.keys().find(GameState.raccoon_skin))
-	raccoon_portrait.self_modulate = GameState.RACCOON_SKINS[GameState.raccoon_skin]
+	raccoon_portrait.texture = GameState.raccoon_portrait_texture()
+	raccoon_portrait.self_modulate = GameState.raccoon_tint()
 
 
 func _update_character_stats() -> void:

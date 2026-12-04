@@ -2,7 +2,6 @@ extends Control
 ## A shot stores the lens and animation time. The board redraws the exact same composition.
 const GARDEN := preload("res://textures/level 4/public garden.jpg")
 const DANCERS := preload("res://textures/campus_npcs.png")
-const RACCOON := preload("res://textures/raccoon/walk.png")
 const STAGE := Vector2(640, 192)
 const RACCOON_X := 490.0
 
@@ -66,7 +65,7 @@ func _draw() -> void:
 	var paw := Vector2(RACCOON_X - 25 * (1 - progress), 143)
 	var row := 3 if portrait else 2
 	var frame := 0 if portrait else int(beat * 4) % 4
-	draw_texture_rect_region(RACCOON, Rect2(paw - Vector2(37, 62), Vector2(74, 70)), Rect2(frame * 144, row * 136, 144, 136))
+	draw_texture_rect_region(GameState.raccoon_texture("walk"), Rect2(paw - Vector2(37, 62), Vector2(74, 70)), Rect2(frame * 144, row * 136, 144, 136), GameState.raccoon_tint())
 	var bun := Vector2(453 + progress * 25, 118 + progress * 11)
 	draw_rect(Rect2(bun, Vector2(19, 8)), Color("#92522f"))
 	draw_rect(Rect2(bun + Vector2(1, 1), Vector2(17, 5)), Color("#df9a55"))

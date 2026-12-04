@@ -17,5 +17,11 @@ func interaction_prompt() -> String:
 
 func interact() -> void:
 	var panel := DialoguePanel.instantiate()
+	var lecturer := get_node_or_null("Lecturer") as Sprite2D
+	if lecturer and speakers.size() == 1:
+		var portrait := AtlasTexture.new()
+		portrait.atlas = lecturer.texture
+		portrait.region = lecturer.region_rect
+		panel.portraits[speakers[0]] = portrait
 	get_tree().current_scene.add_child(panel)
 	panel.converse(speakers, meeting_place)

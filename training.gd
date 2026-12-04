@@ -260,6 +260,10 @@ func show_victory() -> void:
 	var first_meeting := not GameState.has_raccoon_companion()
 	super()
 	$BattleResultLayer/ResultPanel/RaccoonMeeting.visible = first_meeting
+	if first_meeting:
+		var portrait: TextureRect = $BattleResultLayer/ResultPanel/RaccoonMeeting/Portrait
+		portrait.texture = GameState.raccoon_portrait_texture()
+		portrait.self_modulate = GameState.raccoon_tint()
 	result_title.add_theme_font_size_override("font_size", 19)
 	result_title.offset_left = 12
 	result_title.offset_right = 418

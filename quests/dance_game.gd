@@ -4,7 +4,6 @@ const MOVES := ["Влево", "Прыжок", "Вправо"]
 const BEAT_SECONDS := 0.62
 const STUDENTS := preload("res://textures/campus_npcs.png")
 const HERO := preload("res://textures/Player/Idle_Down/image-Photoroom (3)_57.png")
-const PET := preload("res://textures/raccoon/walk.png")
 
 var floor_space := Control.new()
 var prompt := Label.new()
@@ -106,7 +105,7 @@ func _draw_floor() -> void:
 	_pose(STUDENTS, Rect2(0,0,40,64), middle - 85, demonstrating or encore, false)
 	_pose(HERO, Rect2(Vector2.ZERO, HERO.get_size()), middle + 10, not demonstrating or encore, false)
 	if encore and not GameState.dance_matched:
-		_pose(PET, Rect2(0,408,144,136), middle + 105, true, true)
+		_pose(GameState.raccoon_texture("walk"), Rect2(0,408,144,136), middle + 105, true, true)
 
 func _pose(texture: Texture2D, region: Rect2, x: float, dancing: bool, small: bool) -> void:
 	var height := 53.0 if small else 97.0
@@ -124,7 +123,8 @@ func _pose(texture: Texture2D, region: Rect2, x: float, dancing: bool, small: bo
 				angle = 0.18 * pulse
 	var extent := Vector2(region.size.aspect() * height, height)
 	floor_space.draw_set_transform(foot, angle)
-	floor_space.draw_texture_rect_region(texture, Rect2(Vector2(-extent.x / 2, -height), extent), region)
+	var tint := GameState.raccoon_tint() if small else Color.WHITE
+	floor_space.draw_texture_rect_region(texture, Rect2(Vector2(-extent.x / 2, -height), extent), region, tint)
 	floor_space.draw_set_transform(Vector2.ZERO, 0)
 
 func _sound(index: int) -> void:

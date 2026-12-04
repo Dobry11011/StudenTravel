@@ -2,12 +2,36 @@ extends Node
 
 signal money_changed(amount: int)
 signal raccoon_skin_changed
+signal equipment_changed
 
-const RACCOON_SKINS := {"default": Color.WHITE, "gold": Color("#ffd48e")}
+const RACCOON_SKINS := {
+	"default": "Обычный", "gold": "Золотистый", "firefighter": "Пожарный",
+	"skeleton": "Скелет", "red_panda": "Красная панда",
+	"tracksuit": "Гопник", "shark": "Акула",
+}
+var _raccoon_textures: Dictionary[String, Texture2D] = {}
 var raccoon_skin := "default":
 	set(value):
 		raccoon_skin = value if RACCOON_SKINS.has(value) else "default"
+		_raccoon_textures.clear()
 		raccoon_skin_changed.emit()
+
+func raccoon_texture(sheet: String) -> Texture2D:
+	if not _raccoon_textures.has(sheet):
+		var folder := "" if raccoon_skin in ["default", "gold"] else raccoon_skin + "/"
+		_raccoon_textures[sheet] = load("res://textures/raccoon/" + folder + sheet + ".png")
+	return _raccoon_textures[sheet]
+
+func raccoon_tint() -> Color:
+	return Color("#ffd48e") if raccoon_skin == "gold" else Color.WHITE
+
+func raccoon_portrait_texture() -> AtlasTexture:
+	var portrait := AtlasTexture.new()
+	portrait.atlas = raccoon_texture("walk")
+	var cell := portrait.atlas.get_size() / 4
+	portrait.region = Rect2(Vector2(0, cell.y * 3), cell)
+	portrait.filter_clip = true
+	return portrait
 
 const SAVE_PATH := "user://savegame.json"
 const CREATOR_SLOT := 4
@@ -64,28 +88,28 @@ var item_counts: Dictionary[String, int] = {}
 var equipped: Dictionary[String, String] = {}
 const EQUIPMENT := {
 	"armor": {
-		"armor_1": {"hp": 8, "defense": 3, "set": 1},
-		"armor_2": {"hp": 12, "defense": 2, "set": 2},
-		"armor_3": {"hp": 13, "defense": 3, "set": 3},
-		"armor_4": {"hp": 16, "defense": 2, "set": 4},
-		"jacket": {"hp": 15, "defense": 3},
-		"armor_6": {"hp": 20, "defense": 1},
-		"armor_7": {"hp": 9, "defense": 4},
-		"armor_8": {"hp": 22, "defense": 0},
-		"armor_9": {"hp": 12, "defense": 4},
-		"armor_10": {"hp": 18, "defense": 2},
+		"armor_1": {"name": "Стальной нагрудник", "style": 0, "color": Color("8fb8d0"), "hp": 8, "defense": 3, "set": 1},
+		"armor_2": {"name": "Жилет связиста", "style": 1, "color": Color("88ad77"), "hp": 12, "defense": 2, "set": 2},
+		"armor_3": {"name": "Хоккейный панцирь", "style": 2, "color": Color("eab17f"), "hp": 13, "defense": 3, "set": 3},
+		"armor_4": {"name": "Куртка курьера", "style": 1, "color": Color("e46f58"), "hp": 16, "defense": 2, "set": 4},
+		"jacket": {"name": "Кожаная куртка", "style": 1, "color": Color("bf916f"), "hp": 15, "defense": 3},
+		"armor_6": {"name": "Стёганый жилет", "style": 2, "color": Color("989bd0"), "hp": 20, "defense": 1},
+		"armor_7": {"name": "Титановый нагрудник", "style": 0, "color": Color("c6d9d4"), "hp": 9, "defense": 4},
+		"armor_8": {"name": "Походная безрукавка", "style": 1, "color": Color("d1b877"), "hp": 22, "defense": 0},
+		"armor_9": {"name": "Панцирь вратаря", "style": 2, "color": Color("78a9cc"), "hp": 12, "defense": 4},
+		"armor_10": {"name": "Сигнальный жилет", "style": 1, "color": Color("f3cd59"), "hp": 18, "defense": 2},
 	},
 	"weapon": {
-		"weapon_1": {"attack": 4, "crit_percent": 12, "crit_multiplier": 1.5, "set": 1},
-		"weapon_2": {"attack": 3, "crit_percent": 18, "crit_multiplier": 1.5, "set": 2},
-		"weapon_3": {"attack": 2, "crit_percent": 15, "crit_multiplier": 1.5, "set": 3},
-		"weapon_4": {"attack": 3, "crit_percent": 15, "crit_multiplier": 1.5, "set": 4},
-		"bat": {"attack": 4, "crit_percent": 20, "crit_multiplier": 1.5},
-		"weapon_6": {"attack": 6, "crit_percent": 5, "crit_multiplier": 1.6},
-		"weapon_7": {"attack": 2, "crit_percent": 24, "crit_multiplier": 1.6},
-		"weapon_8": {"attack": 5, "crit_percent": 10, "crit_multiplier": 1.6},
-		"weapon_9": {"attack": 1, "crit_percent": 15, "crit_multiplier": 2},
-		"weapon_10": {"attack": 3, "crit_percent": 25, "crit_multiplier": 1.4},
+		"weapon_1": {"name": "Учебная сабля", "sprite": 0, "attack": 4, "crit_percent": 12, "crit_multiplier": 1.5, "set": 1},
+		"weapon_2": {"name": "Гаечный ключ", "sprite": 1, "attack": 3, "crit_percent": 18, "crit_multiplier": 1.5, "set": 2},
+		"weapon_3": {"name": "Хоккейная клюшка", "sprite": 2, "attack": 2, "crit_percent": 15, "crit_multiplier": 1.5, "set": 3},
+		"weapon_4": {"name": "Фонарь курьера", "sprite": 3, "attack": 3, "crit_percent": 15, "crit_multiplier": 1.5, "set": 4},
+		"bat": {"name": "Бейсбольная бита", "sprite": 4, "attack": 4, "crit_percent": 20, "crit_multiplier": 1.5},
+		"weapon_6": {"name": "Кузнечный молот", "sprite": 5, "attack": 6, "crit_percent": 5, "crit_multiplier": 1.6},
+		"weapon_7": {"name": "Рапира", "sprite": 6, "attack": 2, "crit_percent": 24, "crit_multiplier": 1.6},
+		"weapon_8": {"name": "Туристический топорик", "sprite": 7, "attack": 5, "crit_percent": 10, "crit_multiplier": 1.6},
+		"weapon_9": {"name": "Теннисная ракетка", "sprite": 8, "attack": 1, "crit_percent": 15, "crit_multiplier": 2},
+		"weapon_10": {"name": "Бамбуковый посох", "sprite": 9, "attack": 3, "crit_percent": 25, "crit_multiplier": 1.4},
 	},
 }
 const SET_BONUSES := {
@@ -158,6 +182,7 @@ func delete_slot(slot: int) -> bool:
 func start_new_game(slot: int, difficulty_id: int) -> void:
 	raccoon_skin = "default"
 	equipped.clear()
+	equipment_changed.emit()
 	raccoon_joined = false
 	selected_slot = slot
 	difficulty = clampi(difficulty_id, 0, DIFFICULTIES.size() - 1)
@@ -191,6 +216,7 @@ func load_slot(slot: int) -> void:
 	if selected_slot == 1 and not FileAccess.file_exists(path) and FileAccess.file_exists(SAVE_PATH):
 		path = SAVE_PATH
 	load_game(path)
+	equipment_changed.emit()
 
 func _reset_quests() -> void:
 	lab_stage = ""
@@ -220,6 +246,17 @@ func _load_quests(data: Dictionary) -> void:
 	var shot = data.get("photo", {})
 	if shot is Dictionary and shot.get("center") is float and shot.get("zoom") is float and shot.get("beat") is float:
 		garden_photo = {"center": clampf(shot.center, 0, 1), "zoom": clampf(shot.zoom, 1, 3), "beat": fposmod(shot.beat, 4.0)}
+
+func equip(slot: String, id: String) -> void:
+	if not EQUIPMENT.has(slot):
+		return
+	if id.is_empty():
+		equipped.erase(slot)
+	elif EQUIPMENT[slot].has(id):
+		equipped[slot] = id
+	else:
+		return
+	equipment_changed.emit()
 
 func equipped_item(slot: String) -> Dictionary:
 	return EQUIPMENT[slot].get(equipped.get(slot, ""), {})

@@ -34,7 +34,8 @@ func _ready() -> void:
 
 
 func _refresh_skin() -> void:
-	self_modulate = GameState.RACCOON_SKINS[GameState.raccoon_skin]
+	texture = GameState.raccoon_texture("walk")
+	self_modulate = GameState.raccoon_tint()
 
 
 func _physics_process(delta: float) -> void:

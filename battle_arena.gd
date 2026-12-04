@@ -78,6 +78,7 @@ func _ready() -> void:
 		normalize_from_templates()
 	if not training_battle and GameState.has_raccoon_companion():
 		defender.use_raccoon_appearance()
+	striker.show_hero_equipment()
 
 	var hitbox := RectangleShape2D.new()
 	hitbox.size = cell_hitbox_size
@@ -775,12 +776,15 @@ func _on_continue_pressed() -> void:
 
 func _open_conversations() -> void:
 	var names := PackedStringArray()
+	var portraits: Dictionary[String, Texture2D] = {}
 	for unit in units:
 		if unit.visible and unit.hp > 0 and unit.dialogue_name != "":
 			names.append(unit.dialogue_name)
+			portraits[unit.dialogue_name] = unit.sprite.texture
 	if names.is_empty():
 		return
 	var panel := preload("res://quests/quest_panel.tscn").instantiate()
+	panel.portraits = portraits
 	panel.layer = 100
 	add_child(panel)
 	panel.converse(names, "На площадке")
