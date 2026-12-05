@@ -8,6 +8,8 @@ var selected_slot := 1
 
 func _ready() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	if OS.has_feature("auroraos") and OS.has_feature("x86_64"):
+		$ColorRect/Rain.hide()
 	$ColorRect.resized.connect(_resize_rain)
 	_resize_rain()
 	_build_chooser()
