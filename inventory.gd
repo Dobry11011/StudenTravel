@@ -1,6 +1,5 @@
 extends CanvasLayer
 
-const FRAME := preload("res://textures/inventory.png")
 const COIN := preload("res://textures/currency_coin.png")
 # Области спрайтов без прозрачных полей.
 const ICON_REGIONS := {
@@ -13,6 +12,7 @@ const BATTLE_COMPONENT_SCENES := [
 ]
 
 var open_button: Button
+var root := Control.new()
 var wallet: PanelContainer
 var balance: Label
 var overlay: ColorRect
@@ -22,9 +22,9 @@ var details: ScrollContainer
 var description: Label
 var slots: Array[Button] = []
 var equipment_buttons: Dictionary[String, OptionButton] = {}
-var character_stats := Label.new()
-var raccoon_portrait := TextureRect.new()
-var skin_slot := OptionButton.new()
+var character_stats: Label
+var raccoon_portrait: TextureRect
+var skin_slot: OptionButton
 var displayed_counts: Dictionary[String, int] = {}
 var quantity_font := SystemFont.new()
 var paused_by_inventory := false
@@ -34,7 +34,6 @@ func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process_input(false)
-	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -88,6 +87,11 @@ func _ready() -> void:
 	GameState.money_changed.connect(_update_balance)
 	_update_balance(GameState.money)
 
+	get_tree().scene_changed.connect(_on_scene_changed)
+	_on_scene_changed()
+
+
+func _build_overlay() -> void:
 	overlay = ColorRect.new()
 	overlay.color = Color(0, 0, 0, 0.7)
 	overlay.hide()
@@ -110,7 +114,7 @@ func _ready() -> void:
 	frame = TextureRect.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.size_flags_stretch_ratio = 2.4
-	frame.texture = FRAME
+	frame.texture = load("res://textures/inventory.png")
 	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layout.add_child(frame)
@@ -143,6 +147,7 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	panel.add_child(column)
+	character_stats = Label.new()
 	character_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	character_stats.add_theme_font_override("font", ThemeDB.fallback_font)
 	character_stats.add_theme_font_size_override("font_size", 18)
@@ -161,6 +166,7 @@ func _ready() -> void:
 	portraits.add_child(portrait)
 	var gear := preload("res://equipment_visual.gd")
 	portrait.add_child(gear.new(gear.View.PORTRAIT))
+	raccoon_portrait = TextureRect.new()
 	raccoon_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	raccoon_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	raccoon_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -172,6 +178,7 @@ func _ready() -> void:
 	skin_label.text = "Скин енота"
 	skin_label.add_theme_font_override("font", ThemeDB.fallback_font)
 	column.add_child(skin_label)
+	skin_slot = OptionButton.new()
 	skin_slot.add_theme_font_override("font", ThemeDB.fallback_font)
 	for id in GameState.RACCOON_SKINS:
 		skin_slot.add_item(GameState.RACCOON_SKINS[id])
@@ -182,10 +189,6 @@ func _ready() -> void:
 		_refresh_skin()
 		GameState.save_game()
 	)
-
-	get_tree().scene_changed.connect(_on_scene_changed)
-	_on_scene_changed()
-
 
 func _input(event: InputEvent) -> void:
 	if overlay.visible and event.is_action_pressed("ui_cancel"):
@@ -211,6 +214,8 @@ func _update_balance(amount: int) -> void:
 
 
 func _open() -> void:
+	if overlay == null:
+		_build_overlay()
 	_refresh_skin()
 	_update_character_stats()
 	for slot in equipment_buttons:
@@ -238,7 +243,7 @@ func _open() -> void:
 
 
 func _close() -> void:
-	if not overlay.visible:
+	if overlay == null or not overlay.visible:
 		return
 	overlay.hide()
 	set_process_input(false)
@@ -357,7 +362,7 @@ func _set_bonus_text(set_id: int) -> String:
 
 
 func _place(control: Control, bounds: Rect2) -> void:
-	var texture_size := FRAME.get_size()
+	var texture_size := frame.texture.get_size()
 	control.anchor_left = bounds.position.x / texture_size.x
 	control.anchor_top = bounds.position.y / texture_size.y
 	control.anchor_right = bounds.end.x / texture_size.x

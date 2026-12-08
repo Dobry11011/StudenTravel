@@ -54,14 +54,14 @@ const BATTLE_POSES := [
 ]
 
 var view: View
-var outfit_material := ShaderMaterial.new()
+var outfit_material: ShaderMaterial
 
 func _init(display: View = View.WORLD) -> void:
 	view = display
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
-func _ready() -> void:
-	var host := get_parent()
+func _create_outfit_material() -> void:
+	outfit_material = ShaderMaterial.new()
 	outfit_material.shader = preload("res://outfit.gdshader")
 	outfit_material.set_shader_parameter("fabric", preload("res://textures/Player/outfit_fabric.png"))
 	var pose_map := WALK_MAP
@@ -72,10 +72,12 @@ func _ready() -> void:
 	else:
 		outfit_material.set_shader_parameter("map_scale", Vector2(1.0 / 7, 1.0 / 3))
 	outfit_material.set_shader_parameter("pose_map", pose_map)
+
+func _ready() -> void:
+	var host := get_parent()
 	if host is AnimatedSprite2D:
 		host.animation_changed.connect(_world_frame_changed)
 		host.frame_changed.connect(_world_frame_changed)
-		_world_frame_changed()
 	elif host is Sprite2D:
 		host.frame_changed.connect(queue_redraw)
 	elif host is Control:
@@ -84,20 +86,29 @@ func _ready() -> void:
 	_refresh_outfit()
 
 func _world_frame_changed() -> void:
+	if not visible:
+		return
 	var host := get_parent() as AnimatedSprite2D
-	var sequence: Array = WORLD_FRAMES[host.animation]
-	var cell: int = sequence[host.frame]
-	outfit_material.set_shader_parameter("map_offset", Vector2(cell % 7 / 7.0, floorf(cell / 7.0) / 3.0))
+	if host.material == outfit_material and outfit_material != null:
+		var sequence: Array = WORLD_FRAMES[host.animation]
+		var cell: int = sequence[host.frame]
+		outfit_material.set_shader_parameter("map_offset", Vector2(cell % 7 / 7.0, floorf(cell / 7.0) / 3.0))
 	queue_redraw()
 
 func _refresh_outfit() -> void:
+	visible = not GameState.equipped.is_empty()
 	var armor := GameState.equipped_item("armor")
 	var host := get_parent() as CanvasItem
 	if armor.is_empty():
 		host.material = null
 	else:
+		if outfit_material == null:
+			_create_outfit_material()
 		outfit_material.set_shader_parameter("outfit", int(armor.sprite))
 		host.material = outfit_material
+		if host is AnimatedSprite2D:
+			_world_frame_changed()
+			return
 	queue_redraw()
 
 func _draw() -> void:

@@ -4,6 +4,9 @@ const QuestPanel := preload("res://quests/quest_panel.tscn")
 const Picture := preload("res://quests/garden_picture.gd")
 @export_enum("student", "monitor", "isaev", "garden", "kitchen", "stage", "board") var role := "student"
 @export var existing_actor := false
+@export var painted_portrait: Texture2D
+var speaker := ""
+var trainee: Sprite2D
 
 func _ready() -> void:
 	super._ready()
@@ -15,17 +18,24 @@ func _ready() -> void:
 		$Actor.self_modulate = Color(1.18, 1.09, 0.96)
 	match role:
 		"student":
+			speaker = "Даня"
 			$Actor.frame = 2
 			$Tag.text = "Студент · лаба"
 		"monitor":
-			$Actor.frame = 3
+			speaker = "Староста"
+			$Actor.texture = preload("res://textures/campus_monitor.png")
+			$Actor.hframes = 1
+			$Actor.frame = 0
 			$Actor.flip_h = true
 			$Tag.text = "Староста · фото"
-		"isaev": $Tag.text = "Исаев · танец"
+		"isaev":
+			speaker = "Исаев"
+			$Tag.text = "Исаев · танец"
 		"garden":
+			speaker = "Исаев"
 			$Tag.text = "Репетиция Исаева"
 			$Actor.self_modulate = Color(1.12, 1.07, 1.0)
-			var trainee := $Actor.duplicate() as Sprite2D
+			trainee = $Actor.duplicate() as Sprite2D
 			trainee.frame = 1
 			trainee.position.x += 32
 			add_child(trainee)
@@ -33,6 +43,7 @@ func _ready() -> void:
 			trainee_feet.position += trainee.position - $Actor.position
 			$Body.add_child(trainee_feet)
 		"kitchen":
+			speaker = "Даня" if GameState.lab_stage == "returned" else "Преподаватель на пересдаче"
 			$Actor.frame = 2
 			$Tag.text = "Свои на кухне" if GameState.lab_stage == "returned" else "Пересдача"
 			if GameState.lab_stage == "kept":
@@ -40,6 +51,7 @@ func _ready() -> void:
 			if GameState.lab_stage not in ["kept", "returned"]:
 				queue_free()
 		"stage":
+			speaker = "Исаев"
 			$Tag.text = "Танцпол"
 			if GameState.dance_steps.is_empty():
 				queue_free()
@@ -83,6 +95,12 @@ func _mount_picture() -> void:
 
 func interact() -> void:
 	var panel := QuestPanel.instantiate()
+	if painted_portrait:
+		panel.portraits[speaker] = painted_portrait
+	elif speaker != "":
+		panel.set_actor_portrait(speaker, $Actor)
+	if trainee:
+		panel.set_actor_portrait("Первокурсник", trainee)
 	get_tree().current_scene.add_child(panel)
 	panel.start(role)
 

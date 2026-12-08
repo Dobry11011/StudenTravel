@@ -3,11 +3,6 @@ extends CanvasLayer
 const Picture := preload("res://quests/garden_picture.gd")
 const Dance := preload("res://quests/dance_game.gd")
 const Dialogue := preload("res://dialogues/campus_dialogues.gd")
-const CAMPUS := preload("res://textures/campus_npcs.png")
-const CAMPUS_FRAMES := {
-	"Исаев": 0, "Первокурсник": 1, "Даня": 2, "Староста": 3,
-	"Преподаватель на пересдаче": 4, "Хореограф": 5,
-}
 
 @onready var title: Label = $Shade/Card/Content/Title
 @onready var speech: Label = $Shade/Card/Content/Speech
@@ -15,7 +10,21 @@ const CAMPUS_FRAMES := {
 @onready var actions: HFlowContainer = $Shade/Card/Content/Actions
 @onready var dialogue_frame: TextureRect = $Shade/Dialogue/Frame
 var portraits: Dictionary[String, Texture2D] = {}
+var portrait_flips: Dictionary[String, bool] = {}
 var picture: Picture
+
+func set_portrait_region(speaker: String, sheet: Texture2D, region: Rect2) -> void:
+	var portrait := AtlasTexture.new()
+	portrait.atlas = sheet
+	portrait.region = region
+	portrait.filter_clip = true
+	portraits[speaker] = portrait
+
+func set_actor_portrait(speaker: String, actor: Sprite2D) -> void:
+	var region := actor.region_rect if actor.region_enabled else Rect2(Vector2.ZERO, actor.texture.get_size())
+	var cell := region.size / Vector2(actor.hframes, actor.vframes)
+	set_portrait_region(speaker, actor.texture, Rect2(region.position + Vector2(actor.frame_coords) * cell, cell))
+	portrait_flips[speaker] = actor.flip_h
 
 func _ready() -> void:
 	get_tree().paused = true
@@ -45,12 +54,7 @@ func page(heading: String, body: String, speaker := "") -> void:
 		dialogue_frame.get_node("Scroll").scroll_vertical = 0
 		var portrait: TextureRect = dialogue_frame.get_node("Portrait")
 		portrait.texture = portraits.get(speaker)
-		if portrait.texture == null and CAMPUS_FRAMES.has(speaker):
-			var atlas := AtlasTexture.new()
-			atlas.atlas = CAMPUS
-			atlas.region = Rect2(CAMPUS_FRAMES[speaker] * 40, 0, 40, 64)
-			portrait.texture = atlas
-		portrait.get_node("Initial").text = heading.left(1) if portrait.texture == null else ""
+		portrait.flip_h = portrait_flips.get(speaker, false)
 	else:
 		title = $Shade/Card/Content/Title
 		speech = $Shade/Card/Content/Speech

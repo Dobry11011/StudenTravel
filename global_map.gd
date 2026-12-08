@@ -19,19 +19,19 @@ const LEVEL_SCENES := {
 }
 
 const LEVEL_LABELS := {
-	"Level 2 ( no fight )": "2",
+	"Level 2 ( no fight )": "Улица",
 	"training": "Обучение",
-	"Level 3": "3",
-	"Level 4 ( no fight )": "4",
-	"Level 5": "5",
-	"Level 6 ( no fight )": "6",
-	"Level 7": "7",
-	"Level 8": "8",
-	"Level 9 ( no fight )": "9",
+	"Level 3": "Засада",
+	"Level 4 ( no fight )": "Сквер",
+	"Level 5": "Площадь",
+	"Level 6 ( no fight )": "Мост",
+	"Level 7": "Дуэль",
+	"Level 8": "Гаражи",
+	"Level 9 ( no fight )": "Общежитие",
 }
 
 @onready var levels: Node2D = $Levels
-@onready var unlock_hint: Label = $ShopLayer/UnlockHint
+@onready var unlock_hint: Label = $HUD/UnlockHint
 
 func _ready() -> void:
 	for level_node in levels.get_children():
@@ -48,20 +48,22 @@ func _ready() -> void:
 			var level_label := Label.new()
 			level_label.name = "LevelLabel"
 			level_label.text = LEVEL_LABELS.get(level_node.name, level_node.name)
-			level_label.position = Vector2(-50, -55)
-			level_label.size = Vector2(100, 30)
+			level_label.add_theme_font_size_override("font_size", 12)
+			level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			level_label.z_index = 11
 			level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			level_node.add_child(level_label)
+			level_label.reset_size()
+			var below := level_node.name in ["training", "Level 3", "Level 7", "Level 8"]
+			var edge: float = marker.scale.y * MARKER_TEXTURES["available"].get_height() / 2.0 + 2.0
+			var label_y := edge if below else -edge - level_label.size.y
+			level_label.position = Vector2(-level_label.size.x / 2.0, label_y).round()
 
 	update_markers()
 
 func _on_main_menu_button_pressed() -> void:
 	GameState.save_game()
 	get_tree().change_scene_to_file("res://main_menu.tscn")
-
-func _on_shop_button_pressed() -> void:
-	get_tree().change_scene_to_file("res://shop.tscn")
 
 func update_markers() -> void:
 	for level_node in levels.get_children():

@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://cr2rkj2i7ms0n"]
 
+[ext_resource type="Script" path="res://npc_blink.gd" id="blink"]
 [ext_resource type="Texture2D" uid="uid://dnfjge86ug8n1" path="res://textures/level 4/public garden.jpg" id="1_up4eu"]
 [ext_resource type="PackedScene" uid="uid://dsdq81px4guol" path="res://Player.tscn" id="2_6fr42"]
 [ext_resource type="Script" path="res://level_exit.gd" id="3_6fr42"]
@@ -8,9 +9,13 @@
 [ext_resource type="PackedScene" path="res://quests/quest_spot.tscn" id="quest_spot"]
 [ext_resource type="PackedScene" path="res://dialogues/conversation_area.tscn" id="conversation"]
 [ext_resource type="Script" path="res://quests/notebook_bin.gd" id="notebook"]
+[ext_resource type="Script" path="res://shop_area.gd" id="shop_area"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ic8x2"]
 size = Vector2(1117, 53)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_kiosk"]
+size = Vector2(124, 56)
 
 [node name="Level 4 (public garden)" type="Node2D" unique_id=1042612935]
 
@@ -19,6 +24,18 @@ z_index = -2
 position = Vector2(576, 324)
 scale = Vector2(0.9, 0.9)
 texture = ExtResource("1_up4eu")
+
+[node name="LeftBenchBlink" type="Node2D" parent="PublicGarden"]
+position = Vector2(317, -24)
+script = ExtResource("blink")
+painted_eyes = Array[Rect2i]([Rect2i(0, 0, 2, 2), Rect2i(3, 0, 2, 2)])
+painted_lid = Color(0.083, 0.062, 0.049, 1)
+
+[node name="RightBenchBlink" type="Node2D" parent="PublicGarden"]
+position = Vector2(350, -26)
+script = ExtResource("blink")
+painted_eyes = Array[Rect2i]([Rect2i(0, 0, 2, 2), Rect2i(3, 0, 2, 2)])
+painted_lid = Color(0.094, 0.071, 0.055, 1)
 
 [node name="NorthWestBin" parent="PublicGarden" instance=ExtResource("bins")]
 position = Vector2(-356, -202)
@@ -78,9 +95,20 @@ scale = Vector2(0.9, 0.67499995)
 position = Vector2(487, 449)
 role = "garden"
 
+[node name="PressKiosk" type="Area2D" parent="."]
+position = Vector2(117, 247)
+collision_layer = 0
+monitorable = false
+script = ExtResource("shop_area")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PressKiosk"]
+shape = SubResource("RectangleShape2D_kiosk")
+
 [node name="Bench" parent="." instance=ExtResource("conversation")]
 position = Vector2(875, 327)
 speakers = PackedStringArray("Лена со скамейки", "Газетчик")
+portrait_sheet = ExtResource("1_up4eu")
+portrait_regions = Dictionary[String, Rect2i]({"Лена со скамейки": Rect2i(940, 318, 33, 63), "Газетчик": Rect2i(975, 318, 34, 63)})
 meeting_place = "На скамейке"
 reach = Vector2(120, 95)
 
@@ -88,3 +116,4 @@ reach = Vector2(120, 95)
 player = NodePath("../Player")
 exit_zone = NodePath("../Exit 2")
 exit_hint = "Осмотри урны или нажми «Взаимодействовать», чтобы уйти."
+intro_hint = "В киосках можно покупать предметы для боёв. Подойди к киоску «Пресса» и нажми «Открыть магазин»."

@@ -1,0 +1,91 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://walking_menu.gd" id="1_menu"]
+[ext_resource type="Script" path="res://playlist_menu.gd" id="2_playlists"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+content_margin_left = 32.0
+content_margin_top = 28.0
+content_margin_right = 32.0
+content_margin_bottom = 28.0
+bg_color = Color(0.045, 0.06, 0.10, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.28, 0.40, 0.54, 1)
+
+[node name="WalkingMenu" type="CanvasLayer"]
+process_mode = 3
+script = ExtResource("1_menu")
+
+[node name="MenuButton" type="Button" parent="."]
+process_mode = 1
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 160.0
+offset_bottom = 56.0
+text = "Меню"
+
+[node name="Backdrop" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.55)
+
+[node name="Center" type="CenterContainer" parent="Backdrop"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Backdrop/Center"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Content" type="VBoxContainer" parent="Backdrop/Center/Panel"]
+layout_mode = 2
+custom_minimum_size = Vector2(320, 0)
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Backdrop/Center/Panel/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "Меню"
+horizontal_alignment = 1
+
+[node name="ContinueButton" type="Button" parent="Backdrop/Center/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 50)
+text = "Продолжить"
+
+[node name="SettingsButton" type="Button" parent="Backdrop/Center/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 50)
+text = "Настройки"
+
+[node name="PlaylistsButton" type="MenuButton" parent="Backdrop/Center/Panel/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 50)
+focus_mode = 2
+text = "Плейлисты"
+flat = false
+script = ExtResource("2_playlists")
+playlists_only = true
+
+[node name="MainMenuButton" type="Button" parent="Backdrop/Center/Panel/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 50)
+text = "В главное меню"
+
+[connection signal="pressed" from="MenuButton" to="." method="_open"]
+[connection signal="pressed" from="Backdrop/Center/Panel/Content/ContinueButton" to="." method="_resume"]
+[connection signal="pressed" from="Backdrop/Center/Panel/Content/SettingsButton" to="." method="_open_settings"]
+[connection signal="pressed" from="Backdrop/Center/Panel/Content/MainMenuButton" to="." method="_exit_to_main_menu"]

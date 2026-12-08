@@ -1,4 +1,4 @@
-extends Control
+extends CanvasLayer
 
 var selected_item_id := ""
 var buy_animation: Tween
@@ -18,6 +18,7 @@ var leaving := false
 
 
 func _ready() -> void:
+	get_tree().paused = true
 	var font := ThemeDB.fallback_font
 	for label in [item_title, item_description, price, status]:
 		label.add_theme_font_override("font", font)
@@ -43,6 +44,10 @@ func _ready() -> void:
 		button.pressed.connect(_show_item.bind(item_id))
 		catalog.add_child(button)
 	$Layout/Frame/CloseButton.grab_focus()
+
+
+func _exit_tree() -> void:
+	get_tree().paused = false
 
 
 func _show_item(item_id: String) -> void:
@@ -90,16 +95,16 @@ func _on_exit_pressed() -> void:
 		return
 	leaving = true
 	await _play_press(exit_feedback).finished
-	_return_to_map()
+	_close()
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_return_to_map()
+		_close()
 
 
-func _return_to_map() -> void:
+func _close() -> void:
 	if get_tree().current_scene == self:
 		get_tree().change_scene_to_file("res://Global_Map.tscn")
 	else:

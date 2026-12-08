@@ -8,6 +8,11 @@
 [ext_resource type="PackedScene" path="res://dialogues/conversation_area.tscn" id="conversation"]
 [ext_resource type="Script" path="res://level_exit.gd" id="4_exit"]
 
+[sub_resource type="AtlasTexture" id="PaintedPortrait"]
+atlas = ExtResource("1_yaehf")
+region = Rect2(465, 333, 44, 55)
+filter_clip = true
+
 [sub_resource type="CircleShape2D" id="CircleShape2D_l0ba5"]
 radius = 57.00877
 
@@ -43,6 +48,7 @@ polygon = PackedVector2Array(617, 499, 617, 228, 639.6565, 228.08328, 643, 224, 
 position = Vector2(505, 361)
 role = "student"
 existing_actor = true
+painted_portrait = SubResource("PaintedPortrait")
 
 [node name="NpcStudent2" type="Area2D" parent="." unique_id=730953366]
 script = ExtResource("18_074og")
@@ -107,60 +113,80 @@ shape = SubResource("CircleShape2D_exit")
 [node name="LeftFront" parent="." instance=ExtResource("conversation")]
 position = Vector2(398, 249)
 speakers = PackedStringArray("Лёша", "Дина", "Семён")
+portrait_sheet = ExtResource("1_yaehf")
+portrait_regions = Dictionary[String, Rect2i]({"Лёша": Rect2i(277, 216, 44, 55), "Дина": Rect2i(328, 216, 44, 55), "Семён": Rect2i(461, 216, 44, 55)})
 meeting_place = "Первый ряд у окна"
 reach = Vector2(348, 38)
 
 [node name="LeftSecond" parent="." instance=ExtResource("conversation")]
 position = Vector2(398, 304)
 speakers = PackedStringArray("Ника", "Боря", "Кира")
+portrait_sheet = ExtResource("1_yaehf")
+portrait_regions = Dictionary[String, Rect2i]({"Ника": Rect2i(277, 277, 44, 55), "Боря": Rect2i(324, 277, 44, 55), "Кира": Rect2i(465, 277, 44, 55)})
 meeting_place = "Второй ряд у окна"
 reach = Vector2(348, 38)
 
 [node name="LeftThird" parent="." instance=ExtResource("conversation")]
 position = Vector2(398, 360)
 speakers = PackedStringArray("Федя", "Мила")
+portrait_sheet = ExtResource("1_yaehf")
+portrait_regions = Dictionary[String, Rect2i]({"Федя": Rect2i(276, 333, 44, 55), "Мила": Rect2i(414, 333, 44, 55)})
 meeting_place = "Третий ряд у окна"
 reach = Vector2(348, 38)
 
 [node name="LeftFourth" parent="." instance=ExtResource("conversation")]
 position = Vector2(398, 415)
 speakers = PackedStringArray("Женя", "Рита")
+portrait_sheet = ExtResource("1_yaehf")
+portrait_regions = Dictionary[String, Rect2i]({"Женя": Rect2i(276, 389, 44, 55), "Рита": Rect2i(465, 389, 44, 55)})
 meeting_place = "Четвёртый ряд у окна"
 reach = Vector2(348, 38)
 
 [node name="LeftBack" parent="." instance=ExtResource("conversation")]
 position = Vector2(398, 470)
 speakers = PackedStringArray("Саша", "Лида", "Олег")
+portrait_sheet = ExtResource("1_yaehf")
+portrait_regions = Dictionary[String, Rect2i]({"Саша": Rect2i(276, 442, 44, 55), "Лида": Rect2i(332, 442, 44, 55), "Олег": Rect2i(465, 442, 44, 55)})
 meeting_place = "Задняя парта у окна"
 reach = Vector2(348, 38)
 
 [node name="RightFront" parent="." instance=ExtResource("conversation")]
 position = Vector2(753, 249)
 speakers = PackedStringArray("Ася", "Тимур", "Зоя", "Ваня")
+portrait_sheet = ExtResource("1_yaehf")
+portrait_regions = Dictionary[String, Rect2i]({"Ася": Rect2i(631, 216, 44, 55), "Тимур": Rect2i(677, 216, 44, 55), "Зоя": Rect2i(787, 216, 44, 55), "Ваня": Rect2i(836, 216, 44, 55)})
 meeting_place = "Первый ряд у двери"
 reach = Vector2(348, 38)
 
 [node name="RightSecond" parent="." instance=ExtResource("conversation")]
 position = Vector2(753, 304)
 speakers = PackedStringArray("Эля", "Лев", "Инга")
+portrait_sheet = ExtResource("1_yaehf")
+portrait_regions = Dictionary[String, Rect2i]({"Эля": Rect2i(631, 277, 44, 55), "Лев": Rect2i(678, 277, 44, 55), "Инга": Rect2i(838, 277, 44, 55)})
 meeting_place = "Второй ряд у двери"
 reach = Vector2(348, 38)
 
 [node name="RightThird" parent="." instance=ExtResource("conversation")]
 position = Vector2(753, 360)
 speakers = PackedStringArray("Глеб", "Соня", "Паша")
+portrait_sheet = ExtResource("1_yaehf")
+portrait_regions = Dictionary[String, Rect2i]({"Глеб": Rect2i(632, 333, 44, 55), "Соня": Rect2i(684, 333, 44, 55), "Паша": Rect2i(838, 333, 44, 55)})
 meeting_place = "Третий ряд у двери"
 reach = Vector2(348, 38)
 
 [node name="RightFourth" parent="." instance=ExtResource("conversation")]
 position = Vector2(753, 415)
 speakers = PackedStringArray("Яна", "Костя", "Алёна")
+portrait_sheet = ExtResource("1_yaehf")
+portrait_regions = Dictionary[String, Rect2i]({"Яна": Rect2i(633, 389, 44, 55), "Костя": Rect2i(684, 389, 44, 55), "Алёна": Rect2i(839, 389, 44, 55)})
 meeting_place = "Четвёртый ряд у двери"
 reach = Vector2(348, 38)
 
 [node name="RightBack" parent="." instance=ExtResource("conversation")]
 position = Vector2(753, 470)
 speakers = PackedStringArray("Илья", "Вера", "Марк")
+portrait_sheet = ExtResource("1_yaehf")
+portrait_regions = Dictionary[String, Rect2i]({"Илья": Rect2i(633, 442, 44, 55), "Вера": Rect2i(685, 442, 44, 55), "Марк": Rect2i(839, 442, 44, 55)})
 meeting_place = "Задняя парта у двери"
 reach = Vector2(348, 38)
 

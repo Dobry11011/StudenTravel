@@ -308,6 +308,7 @@ func _show_result(won: bool) -> void:
 	_finished = won
 	$DodgeControls.hide()
 	$Player/CanvasLayer.hide()
+	$Player/WalkingMenu.hide()
 	set_process(false)
 	GameSettings.vibrate_result(won)
 	player_sprite.stop()

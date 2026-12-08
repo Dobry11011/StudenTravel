@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://npc_blink.gd" id="blink"]
 [ext_resource type="Script" path="res://quests/quest_spot.gd" id="1"]
 [ext_resource type="Texture2D" path="res://textures/campus_npcs.png" id="2"]
 
@@ -32,6 +33,9 @@ texture_filter = 2
 texture = ExtResource("2")
 hframes = 6
 scale = Vector2(0.9, 0.9)
+
+[node name="Blink" type="Node2D" parent="Actor"]
+script = ExtResource("blink")
 
 [node name="FootShadow" type="Polygon2D" parent="Actor"]
 show_behind_parent = true
