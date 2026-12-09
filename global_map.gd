@@ -7,6 +7,7 @@ const MARKER_TEXTURES := {
 }
 
 const LEVEL_SCENES := {
+	"NightStreet": "res://night_street.tscn",
 	"Level 2 ( no fight )": "res://Level 2 (street).tscn",
 	"training": "res://training.tscn",
 	"Level 3": "res://level_3.tscn",
@@ -19,6 +20,7 @@ const LEVEL_SCENES := {
 }
 
 const LEVEL_LABELS := {
+	"NightStreet": "Ночная улица",
 	"Level 2 ( no fight )": "Улица",
 	"training": "Обучение",
 	"Level 3": "Засада",
@@ -74,7 +76,7 @@ func update_markers() -> void:
 		if marker == null:
 			continue
 
-		if level_node.name == GameState.TRAINING_LEVEL:
+		if level_node.name in [GameState.TRAINING_LEVEL, "NightStreet"]:
 			marker.texture = MARKER_TEXTURES["available"]
 		elif not GameState.is_level_unlocked(level_node.name):
 			marker.texture = MARKER_TEXTURES["locked"]
@@ -95,8 +97,8 @@ func _on_level_input_event(
 	):
 		return
 
-	if level_node.name == GameState.TRAINING_LEVEL:
-		get_tree().change_scene_to_file(LEVEL_SCENES["training"])
+	if level_node.name in [GameState.TRAINING_LEVEL, "NightStreet"]:
+		get_tree().change_scene_to_file(LEVEL_SCENES[level_node.name])
 	elif GameState.select_level(level_node.name):
 		get_tree().change_scene_to_file(LEVEL_SCENES[level_node.name])
 	elif level_node.name == GameState.FIRST_BATTLE_LEVEL:

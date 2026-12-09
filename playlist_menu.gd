@@ -2,6 +2,8 @@ extends MenuButton
 
 signal main_menu_requested
 
+const MUSIC_LIBRARY_DIALOG := preload("res://music_library_dialog.gd")
+
 @export var include_main_menu := false
 @export var playlists_only := false
 
@@ -15,7 +17,7 @@ func _ready() -> void:
 			menu.id_pressed.connect(_on_menu_pressed)
 		menu = submenu
 	menu.about_to_popup.connect(_populate.bind(menu))
-	menu.id_pressed.connect(MusicPlayer.select_playlist)
+	menu.id_pressed.connect(_on_playlist_pressed.bind(menu))
 
 func _on_menu_pressed(id: int) -> void:
 	if id == 1:
@@ -32,9 +34,31 @@ func _populate(menu: PopupMenu) -> void:
 			title = "Плейлист %d" % (i + 1)
 		menu.add_radio_check_item(title, i + 1)
 		menu.set_item_checked(menu.item_count - 1, MusicPlayer.stream == playlist)
-	if menu.item_count == 0:
-		menu.add_item("Плейлистов пока нет")
-		menu.set_item_disabled(0, true)
-	else:
-		menu.add_radio_check_item("Без музыки", 0)
-		menu.set_item_checked(menu.item_count - 1, MusicPlayer.stream == null)
+	var library_id: int = MusicPlayer.playlists.size() + 1
+	var soundtrack: Dictionary[String, String] = MusicPlayer.soundtrack_tracks()
+	if not soundtrack.is_empty():
+		menu.add_item("Вся музыка игры…", library_id)
+	var genre_id := library_id + 2
+	for genre in MusicPlayer.SOUNDTRACK_PLAYLISTS:
+		var genre_tracks: Dictionary[String, String] = MusicPlayer.soundtrack_tracks(genre)
+		menu.add_radio_check_item(genre + "…", genre_id)
+		menu.set_item_metadata(menu.item_count - 1, genre)
+		menu.set_item_checked(menu.item_count - 1, MusicPlayer.current_music_file in genre_tracks.values())
+		genre_id += 1
+	menu.add_radio_check_item("Моя музыка…", library_id + 1)
+	menu.set_item_checked(menu.item_count - 1, MusicPlayer.current_music_file in MusicPlayer.personal_tracks())
+	menu.add_radio_check_item("Без музыки", 0)
+	menu.set_item_checked(menu.item_count - 1, MusicPlayer.stream == null)
+
+
+func _on_playlist_pressed(id: int, menu: PopupMenu) -> void:
+	if id <= MusicPlayer.playlists.size():
+		MusicPlayer.select_playlist(id)
+		return
+	var library := MUSIC_LIBRARY_DIALOG.new()
+	var library_id: int = MusicPlayer.playlists.size() + 1
+	library.show_soundtrack = id != library_id + 1
+	if id > library_id + 1:
+		library.soundtrack_playlist = menu.get_item_metadata(menu.get_item_index(id))
+	add_child(library)
+	library.popup_centered_clamped.call_deferred(Vector2i(650, 400))

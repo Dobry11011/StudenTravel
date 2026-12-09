@@ -1,6 +1,7 @@
 extends Control
 
 const DEVELOPER_URL := "https://taplink.cc/dobrygyga"
+const MUSIC_LIBRARY_DIALOG := preload("res://music_library_dialog.gd")
 
 var chooser: ColorRect
 var chooser_content: VBoxContainer
@@ -80,12 +81,10 @@ func _delete_slot(slot: int) -> void:
 func _on_slot_selected(slot: int) -> void:
 	selected_slot = slot
 	if slot == GameState.CREATOR_SLOT and not GameState.slot_exists(slot):
-		GameState.start_new_game(slot, 1)
-		get_tree().change_scene_to_file("res://Global_Map.tscn")
+		_show_music_choice(_start_game.bind(slot, 1, "res://Global_Map.tscn"), _show_slots)
 		return
 	if GameState.slot_exists(slot):
-		GameState.load_slot(slot)
-		get_tree().change_scene_to_file("res://Global_Map.tscn")
+		_show_music_choice(_resume_game.bind(slot), _show_slots)
 		return
 	_clear_content()
 	_add_title("Выберите сложность")
@@ -99,8 +98,89 @@ func _on_slot_selected(slot: int) -> void:
 	_add_back_button(true)
 
 func _on_difficulty_selected(value: int) -> void:
-	GameState.start_new_game(selected_slot, value)
-	get_tree().change_scene_to_file("res://Level 0.tscn")
+	var enter_game := _start_game.bind(selected_slot, value, "res://Level 0.tscn")
+	_show_music_choice(enter_game, _on_slot_selected.bind(selected_slot))
+
+
+func _start_game(slot: int, difficulty: int, scene_path: String) -> void:
+	GameState.start_new_game(slot, difficulty)
+	get_tree().change_scene_to_file(scene_path)
+
+
+func _resume_game(slot: int) -> void:
+	GameState.load_slot(slot)
+	get_tree().change_scene_to_file("res://Global_Map.tscn")
+
+
+func _show_music_choice(enter_game: Callable, go_back: Callable) -> void:
+	_clear_content()
+	_add_title("Какую музыку включить?")
+	var soundtrack := Button.new()
+	var downloaded: Dictionary[String, String] = MusicPlayer.soundtrack_tracks()
+	var track_count: int = MusicPlayer.soundtrack_downloads.size()
+	soundtrack.text = "Скачать музыку игры"
+	if track_count > 0 and downloaded.size() == track_count:
+		soundtrack.text = "Включить музыку игры"
+	soundtrack.disabled = track_count == 0
+	soundtrack.custom_minimum_size.y = 56
+	chooser_content.add_child(soundtrack)
+
+	var personal := Button.new()
+	personal.text = "Слушать свою музыку"
+	personal.custom_minimum_size.y = 56
+	personal.pressed.connect(_open_personal_music.bind(enter_game))
+	chooser_content.add_child(personal)
+
+	var silent := Button.new()
+	silent.text = "Войти без музыки"
+	silent.custom_minimum_size.y = 56
+	silent.pressed.connect(func() -> void:
+		MusicPlayer.select_playlist(0)
+		enter_game.call()
+	)
+	chooser_content.add_child(silent)
+
+	var back := Button.new()
+	back.text = "Назад"
+	back.custom_minimum_size.y = 52
+	back.pressed.connect(go_back)
+	chooser_content.add_child(back)
+
+	var status := Label.new()
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if track_count == 0:
+		status.text = "Музыка игры пока недоступна."
+	chooser_content.add_child(status)
+	var buttons: Array[Button] = [soundtrack, personal, silent, back]
+	soundtrack.pressed.connect(_start_with_soundtrack.bind(enter_game, status, buttons))
+	personal.grab_focus()
+
+
+func _open_personal_music(enter_game: Callable) -> void:
+	var library := MUSIC_LIBRARY_DIALOG.new()
+	library.play_button_text = "Войти с музыкой"
+	library.playback_started.connect(enter_game, CONNECT_ONE_SHOT)
+	add_child(library)
+	library.popup_centered_clamped(Vector2i(650, 400))
+
+
+func _start_with_soundtrack(enter_game: Callable, status: Label, buttons: Array[Button]) -> void:
+	for button in buttons:
+		button.disabled = true
+	var update_status := func(completed: int, total: int) -> void:
+		status.text = "Скачивание музыки… %d из %d" % [completed, total]
+	MusicPlayer.soundtrack_download_progress.connect(update_status)
+	var result: Error = await MusicPlayer.download_soundtrack()
+	MusicPlayer.soundtrack_download_progress.disconnect(update_status)
+	if result == OK:
+		var tracks := PackedStringArray(MusicPlayer.soundtrack_tracks().values())
+		if MusicPlayer.play_music_files(tracks):
+			enter_game.call()
+			return
+	status.text = "Не удалось загрузить музыку игры. Попробуйте ещё раз."
+	for button in buttons:
+		button.disabled = false
 
 func _clear_content() -> void:
 	for child in chooser_content.get_children():

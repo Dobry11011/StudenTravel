@@ -90,6 +90,12 @@ position = Vector2(931, 208)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Levels/Level 9 ( no fight )" unique_id=2022588286]
 shape = SubResource("RectangleShape2D_u6qxh")
 
+[node name="NightStreet" type="Area2D" parent="Levels"]
+position = Vector2(718, 308)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Levels/NightStreet"]
+shape = SubResource("RectangleShape2D_u6qxh")
+
 [node name="PlayerMarker" type="Sprite2D" parent="." unique_id=215398977]
 
 [node name="HUD" type="CanvasLayer" parent="."]

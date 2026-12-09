@@ -11,10 +11,12 @@ config_version=5
 [application]
 
 config/name="StudenTravel"
-run/max_fps.aurora_emulator=60
 run/main_scene="uid://bgyowlku82lf6"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://textures/studentravel_icon.png"
+config/use_custom_user_dir.auroraos=true
+config/custom_user_dir_name.auroraos="org.studentravel/StudenTravel"
+run/max_fps.aurora_emulator=60
 
 [autoload]
 

@@ -12,6 +12,7 @@ var equipment_visual := Gear.new()
 @onready var petting_pair: Sprite2D = $PettingPair
 @onready var pet_button: Button = $CanvasLayer/PetButton
 
+var searching_dumpster := false
 var last_direction := "down"
 var interaction_targets: Array[Area2D] = []
 
@@ -23,7 +24,7 @@ func _ready() -> void:
 
 
 func _on_pet_pressed() -> void:
-	if not raccoon.is_visible_in_tree() or petting_pair.visible:
+	if searching_dumpster or not raccoon.is_visible_in_tree() or petting_pair.visible:
 		return
 	pet_button.disabled = true
 	interact_button.disabled = true
@@ -48,6 +49,28 @@ func _on_pet_pressed() -> void:
 	animated_sprite.show()
 	pet_button.disabled = false
 	interact_button.disabled = false
+
+
+func play_dumpster_search(target: Vector2) -> void:
+	searching_dumpster = true
+	velocity = Vector2.ZERO
+	interact_button.disabled = true
+	var direction := target - player_collider.global_position
+	choose_animation(direction)
+	play_idle_animation()
+	var sprite := animated_sprite as AnimatedSprite2D
+	var origin := sprite.position
+	var rest_scale := sprite.scale
+	var rest_angle := sprite.rotation
+	var reach := Vector2(clampf(direction.x, -5.0, 5.0), 5.0)
+	var bend := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for depth: float in [1.0, 0.45, 1.0, 0.35, 0.85, 0.0]:
+		bend.tween_property(sprite, "position", origin + reach * depth, 0.18)
+		bend.parallel().tween_property(sprite, "scale:y", rest_scale.y * (1.0 - 0.22 * depth), 0.18)
+		bend.parallel().tween_property(sprite, "rotation", rest_angle + 0.035 * reach.x * depth, 0.18)
+	await bend.finished
+	interact_button.disabled = false
+	searching_dumpster = false
 
 
 func add_interaction_target(target: Area2D) -> void:
@@ -76,12 +99,14 @@ func _closest_target() -> Area2D:
 	return closest
 
 func _on_interact_pressed() -> void:
+	if searching_dumpster or petting_pair.visible:
+		return
 	var closest := _closest_target()
 	if closest:
 		closest.interact()
 
 func _physics_process(_delta):
-	if petting_pair.visible:
+	if searching_dumpster or petting_pair.visible:
 		return
 	var direction = Vector2.ZERO
 	

@@ -1,0 +1,156 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://textures/night_street/west.png" id="west"]
+[ext_resource type="Texture2D" path="res://textures/night_street/east.png" id="east"]
+[ext_resource type="PackedScene" path="res://Player.tscn" id="player"]
+[ext_resource type="Script" path="res://shop_area.gd" id="shop"]
+[ext_resource type="Script" path="res://level_exit.gd" id="exit"]
+[ext_resource type="PackedScene" path="res://walk_tutorial.tscn" id="guide"]
+[ext_resource type="PackedScene" path="res://dumpster.tscn" id="bin"]
+
+[sub_resource type="Shader" id="StreetJoin"]
+code = "shader_type canvas_item;
+void fragment() {
+	COLOR.a *= smoothstep(0.0, 24.0 * TEXTURE_PIXEL_SIZE.x, UV.x);
+}"
+
+[sub_resource type="ShaderMaterial" id="SoftEdge"]
+shader = SubResource("StreetJoin")
+
+[sub_resource type="RectangleShape2D" id="Counter"]
+size = Vector2(156, 68)
+
+[sub_resource type="RectangleShape2D" id="MapExit"]
+size = Vector2(100, 230)
+
+[node name="NightStreet" type="Node2D"]
+
+[node name="West" type="Sprite2D" parent="."]
+z_index = -3
+texture_filter = 1
+scale = Vector2(1.52, 1.52)
+texture = ExtResource("west")
+centered = false
+
+[node name="BenchBin" parent="West" instance=ExtResource("bin")]
+position = Vector2(332, 162)
+z_as_relative = false
+dumpster_id = "night_street_west_bench"
+
+[node name="GaragesBin" parent="West" instance=ExtResource("bin")]
+position = Vector2(499, 162)
+z_as_relative = false
+dumpster_id = "night_street_west_garages"
+
+[node name="GarageCornerBin" parent="West" instance=ExtResource("bin")]
+position = Vector2(625, 162)
+z_as_relative = false
+dumpster_id = "night_street_west_garage_corner"
+
+[node name="UtilityShedBin" parent="West" instance=ExtResource("bin")]
+position = Vector2(1006, 162)
+z_as_relative = false
+dumpster_id = "night_street_west_utility_shed"
+
+[node name="ParkedCarBin" parent="West" instance=ExtResource("bin")]
+position = Vector2(662, 399)
+z_as_relative = false
+dumpster_id = "night_street_west_parked_car"
+
+[node name="SouthFenceBin" parent="West" instance=ExtResource("bin")]
+position = Vector2(824, 402)
+z_as_relative = false
+dumpster_id = "night_street_west_south_fence"
+
+[node name="SouthGaragesBin" parent="West" instance=ExtResource("bin")]
+position = Vector2(1015, 399)
+z_as_relative = false
+dumpster_id = "night_street_west_south_garages"
+
+[node name="East" type="Sprite2D" parent="."]
+z_index = -2
+texture_filter = 1
+material = SubResource("SoftEdge")
+position = Vector2(1736, -4)
+scale = Vector2(1.4, 1.4)
+texture = ExtResource("east")
+centered = false
+
+[node name="KioskBin" parent="East" instance=ExtResource("bin")]
+position = Vector2(174, 180)
+z_as_relative = false
+dumpster_id = "night_street_east_kiosk"
+
+[node name="NoticeboardBin" parent="East" instance=ExtResource("bin")]
+position = Vector2(706, 180)
+z_as_relative = false
+dumpster_id = "night_street_east_noticeboard"
+
+[node name="SouthLampBin" parent="East" instance=ExtResource("bin")]
+position = Vector2(263, 451)
+z_as_relative = false
+dumpster_id = "night_street_east_south_lamp"
+
+[node name="SouthGateBin" parent="East" instance=ExtResource("bin")]
+position = Vector2(528, 452)
+z_as_relative = false
+dumpster_id = "night_street_east_south_gate"
+
+[node name="SouthShedBin" parent="East" instance=ExtResource("bin")]
+position = Vector2(853, 450)
+z_as_relative = false
+dumpster_id = "night_street_east_south_shed"
+
+[node name="StreetBounds" type="StaticBody2D" parent="."]
+
+[node name="WalkableStreet" type="CollisionPolygon2D" parent="StreetBounds"]
+build_mode = 1
+polygon = PackedVector2Array(16, 252, 3512, 252, 3512, 446, 2610, 446, 2610, 625, 3512, 625, 3512, 646, 16, 646, 16, 611, 777, 611, 777, 446, 16, 446)
+
+[node name="FencedGarages" type="CollisionPolygon2D" parent="StreetBounds"]
+build_mode = 1
+polygon = PackedVector2Array(848, 446, 2540, 446, 2540, 625, 1740, 625, 1680, 611, 848, 611)
+
+[node name="Player" parent="." instance=ExtResource("player")]
+position = Vector2(150, 305)
+
+[node name="Camera2D" type="Camera2D" parent="Player"]
+position = Vector2(-16, 0)
+limit_left = 0
+limit_right = 3528
+limit_top = 0
+limit_bottom = 648
+
+[node name="Kiosk" type="Area2D" parent="."]
+position = Vector2(1850, 270)
+script = ExtResource("shop")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Kiosk"]
+shape = SubResource("Counter")
+
+[node name="StartExit" type="Area2D" parent="."]
+position = Vector2(62, 349)
+script = ExtResource("exit")
+next_scene = "res://Global_Map.tscn"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="StartExit"]
+shape = SubResource("MapExit")
+
+[node name="MapExit" type="Area2D" parent="."]
+position = Vector2(3470, 349)
+script = ExtResource("exit")
+next_scene = "res://Global_Map.tscn"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="MapExit"]
+shape = SubResource("MapExit")
+
+[node name="Guide" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("guide")]
+player = NodePath("../Player")
+exit_zone = NodePath("../MapExit")
+intro_hint = "Ларёк «Продукты» дальше по улице. Иди направо и подойди к витрине."
+exit_hint = "Нажми «Взаимодействовать», чтобы вернуться на карту."
+
+[node name="StartExitGuide" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("guide")]
+player = NodePath("../Player")
+exit_zone = NodePath("../StartExit")
+exit_hint = "Нажми «Взаимодействовать», чтобы вернуться на карту."
