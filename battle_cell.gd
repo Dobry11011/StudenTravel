@@ -16,6 +16,7 @@ const OBSTACLE_TEXTURES: Array[Texture2D] = [
 var normal_color := Color(1.0, 1.0, 1.0, 0.0)
 var highlighted_color := Color(0.25, 0.75, 1.0, 0.35)
 
+var obstacle_texture: Texture2D
 var obstacle := false:
 	set(value):
 		obstacle = value
@@ -31,7 +32,6 @@ var impact_flash := 0.0:
 		queue_redraw()
 
 func _ready() -> void:
-	$TouchScreenButton.hide()
 	input_pickable = false
 	# The arena hit-tests this rectangle in canvas space.
 	hitbox.disabled = true
@@ -52,7 +52,7 @@ func flash_impact() -> void:
 
 func _draw() -> void:
 	if obstacle:
-		var sprite := OBSTACLE_TEXTURES[hash(grid_position) % OBSTACLE_TEXTURES.size()]
+		var sprite := obstacle_texture if obstacle_texture else OBSTACLE_TEXTURES[hash(grid_position) % OBSTACLE_TEXTURES.size()]
 		draw_texture(sprite, (-sprite.get_size() * 0.5).round(), OBSTACLE_TINT)
 	if threat_count > 0:
 		var bounds := tile.polygon

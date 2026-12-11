@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://textures/BattleArena/omstu_courtyard.png" id="1_yard"]
+[ext_resource type="PackedScene" path="res://battle_arena.tscn" id="2_arena"]
+[ext_resource type="Texture2D" path="res://textures/BattleArena/enemies/students.png" id="3_students"]
+
+[node name="CourtyardBattle" type="Node2D"]
+
+[node name="Courtyard" type="Sprite2D" parent="."]
+z_index = -3
+scale = Vector2(0.9, 0.9)
+texture = ExtResource("1_yard")
+centered = false
+
+[node name="BattleArena" parent="." instance=ExtResource("2_arena")]
+grid_position = Vector2(-9.6, 125.1)
+grid_scale = Vector2(1.06640625, 0.84375)
+cell_hitbox_size = Vector2(64, 64)
+cell_visual_size = Vector2(62, 62)
+guest_raccoon = true
+enemy_sheet = ExtResource("3_students")
+
+[node name="Player1" parent="BattleArena/Units" index="0"]
+cell = Vector2i(1, 6)
+
+[node name="Player2" parent="BattleArena/Units" index="1"]
+cell = Vector2i(2, 6)
+
+[node name="Enemy1" parent="BattleArena/Units" index="2"]
+dialogue_name = "Старшекурсник"
+cell = Vector2i(4, 2)
+
+[node name="Enemy2" parent="BattleArena/Units" index="3"]
+dialogue_name = "Спортсмен"
+cell = Vector2i(6, 3)
+
+[node name="Enemy3" parent="BattleArena/Units" index="4"]
+dialogue_name = "Задира"
+cell = Vector2i(2, 3)
+
+[editable path="BattleArena"]

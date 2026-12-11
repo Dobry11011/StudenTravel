@@ -16,6 +16,13 @@ script = ExtResource("1_dgamk")
 position = Vector2(576, 324)
 texture = ExtResource("1_b0a66")
 
+[node name="CourtyardBranch" type="Line2D" parent="."]
+points = PackedVector2Array(748, 301, 770, 323, 770, 352, 789, 375, 794, 394, 805, 405)
+width = 3.0
+default_color = Color(0.84, 0.63, 0.38, 0.95)
+joint_mode = 1
+antialiased = true
+
 [node name="Levels" type="Node2D" parent="." unique_id=1082454699]
 
 [node name="Level 2 ( no fight )" type="Area2D" parent="Levels" unique_id=591901125]
@@ -74,6 +81,12 @@ position = Vector2(616, 367)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Levels/Level 7" unique_id=421904980]
 shape = SubResource("RectangleShape2D_u6qxh")
 
+[node name="NightStreet" type="Area2D" parent="Levels"]
+position = Vector2(748, 301)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Levels/NightStreet"]
+shape = SubResource("RectangleShape2D_u6qxh")
+
 [node name="Level 8" type="Area2D" parent="Levels" unique_id=1775320622]
 position = Vector2(879, 235)
 
@@ -90,10 +103,10 @@ position = Vector2(931, 208)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Levels/Level 9 ( no fight )" unique_id=2022588286]
 shape = SubResource("RectangleShape2D_u6qxh")
 
-[node name="NightStreet" type="Area2D" parent="Levels"]
-position = Vector2(718, 308)
+[node name="Courtyard" type="Area2D" parent="Levels"]
+position = Vector2(805, 405)
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Levels/NightStreet"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Levels/Courtyard"]
 shape = SubResource("RectangleShape2D_u6qxh")
 
 [node name="PlayerMarker" type="Sprite2D" parent="." unique_id=215398977]

@@ -15,6 +15,7 @@ var trail: Array[Vector2] = []
 var trail_length := 0.0
 var walked := 0.0
 var facing := DOWN
+@onready var base_scale := scale
 var guide_target := Vector2.INF
 
 
@@ -28,14 +29,21 @@ func end_lead() -> void:
 
 
 func _ready() -> void:
+	if not GameState.has_raccoon_companion():
+		set_physics_process(false)
+		return
 	GameState.raccoon_skin_changed.connect(_refresh_skin)
 	_refresh_skin()
-	set_physics_process(GameState.has_raccoon_companion())
 
 
 func _refresh_skin() -> void:
 	texture = GameState.raccoon_texture("walk")
 	self_modulate = GameState.raccoon_tint()
+	_fit_skin()
+
+func _fit_skin() -> void:
+	scale = base_scale * GameState.raccoon_size_factor(facing)
+	offset.y = -67 if GameState.raccoon_skin in ["default", "gold"] else -66
 
 
 func _physics_process(delta: float) -> void:
@@ -49,6 +57,10 @@ func _physics_process(delta: float) -> void:
 		_animate_step(global_position - old_position)
 		return
 	var target := feet.global_position
+	if not trail.is_empty() and trail[-1] == target and global_position == trail[0]:
+		if walked != 0.0:
+			_animate_step(Vector2.ZERO)
+		return
 	if trail.is_empty() or trail[-1].distance_to(target) > FOLLOW_DISTANCE * 2.0:
 		_reset_trail(target)
 
@@ -82,6 +94,8 @@ func _animate_step(motion: Vector2) -> void:
 		walked = fmod(walked + motion.length(), STRIDE * hframes)
 	else:
 		walked = 0.0
+	if frame_coords.y != facing:
+		_fit_skin()
 	frame_coords = Vector2i(int(walked / STRIDE), facing)
 
 

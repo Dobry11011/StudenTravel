@@ -4,8 +4,6 @@
 [ext_resource type="PackedScene" uid="uid://dsdq81px4guol" path="res://Player.tscn" id="1_30tkj"]
 [ext_resource type="Texture2D" uid="uid://cldqv5nu5ih3t" path="res://textures/level 2/street.jpg" id="1_tiort"]
 [ext_resource type="Script" path="res://level_exit.gd" id="3_wxrun"]
-[ext_resource type="Script" uid="uid://duaiutyqa831y" path="res://man_1.gd" id="5_0mof4"]
-[ext_resource type="Script" uid="uid://dlt58myrr3dg6" path="res://man_2.gd" id="5_7n5ai"]
 [ext_resource type="PackedScene" path="res://dumpster.tscn" id="bins"]
 [ext_resource type="PackedScene" path="res://walk_tutorial.tscn" id="walk_tutorial"]
 [ext_resource type="PackedScene" path="res://quests/quest_spot.tscn" id="quest_spot"]
@@ -17,12 +15,6 @@ filter_clip = true
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_l0ba5"]
 size = Vector2(258, 50.5)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_ceu5w"]
-size = Vector2(37, 15.5)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_vlj7a"]
-size = Vector2(67, 57)
 
 [node name="Level 2" type="Node2D" unique_id=509715879]
 
@@ -56,7 +48,10 @@ position = Vector2(290, 264)
 dumpster_id = "street_east"
 
 [node name="Player" parent="." unique_id=502446375 instance=ExtResource("1_30tkj")]
-position = Vector2(589, 106)
+position = Vector2(594, 541)
+
+[node name="UniversityEntrance" type="Marker2D" parent="."]
+position = Vector2(577, 151)
 
 [node name="StaticBody2D" type="StaticBody2D" parent="." unique_id=71246640]
 
@@ -94,43 +89,9 @@ position = Vector2(578, 620.25)
 shape = SubResource("RectangleShape2D_l0ba5")
 
 
-[node name="man 1" type="Area2D" parent="." unique_id=2083514699]
-script = ExtResource("5_0mof4")
-
-[node name="Label" type="Label" parent="man 1" unique_id=1369814743]
-offset_left = 347.0
-offset_top = 178.0
-offset_right = 387.0
-offset_bottom = 201.0
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="man 1" unique_id=1171592327]
-position = Vector2(366.5, 246.25)
-shape = SubResource("RectangleShape2D_ceu5w")
-
-[node name="man 2" type="Area2D" parent="." unique_id=1793076309]
-script = ExtResource("5_7n5ai")
-speakers = PackedStringArray("Рома", "Стас")
-portrait_sheet = ExtResource("1_tiort")
-portrait_regions = Dictionary[String, Rect2i]({"Рома": Rect2i(1038, 260, 32, 60), "Стас": Rect2i(1072, 264, 31, 60)})
-meeting_place = "У лужи"
-
-[node name="Label" type="Label" parent="man 2" unique_id=291474567]
-offset_left = 944.0
-offset_top = 214.0
-offset_right = 984.0
-offset_bottom = 237.0
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="man 2" unique_id=564243937]
-position = Vector2(963.5, 265.5)
-shape = SubResource("RectangleShape2D_vlj7a")
-
 [node name="LabaStudent" parent="." instance=ExtResource("quest_spot")]
 position = Vector2(476, 266)
 role = "student"
-
-[node name="ClassMonitor" parent="." instance=ExtResource("quest_spot")]
-position = Vector2(667, 265)
-role = "monitor"
 
 [node name="DanceLesson" parent="." instance=ExtResource("quest_spot")]
 position = Vector2(367, 252)

@@ -273,7 +273,7 @@ func show_victory() -> void:
 		directions.offset_bottom = 174
 	directions.add_theme_font_override("font", ThemeDB.fallback_font)
 	if GameState.is_level_unlocked(GameState.FIRST_BATTLE_LEVEL):
-		directions.text = "На карте выбери уровень 3."
+		directions.text = "На карте выбери «Засаду»."
 	else:
-		directions.text = "Пройди уровень 2 на карте,\nчтобы открыть уровень 3."
+		directions.text = "Пройди «Улицу», чтобы открыть\n«Засаду» на карте."
 	directions.show()

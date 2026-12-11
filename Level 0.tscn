@@ -193,4 +193,9 @@ reach = Vector2(348, 38)
 [node name="WalkTutorial" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("walk_tutorial")]
 player = NodePath("../Player")
 exit_zone = NodePath("../Exit")
+teach_movement = true
 exit_hint = "Нажми «Взаимодействовать», чтобы выйти в коридор."
+
+[node name="Isaev" parent="." instance=ExtResource("quest_spot")]
+position = Vector2(811, 530)
+role = "isaev"

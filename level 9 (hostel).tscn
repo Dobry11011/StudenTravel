@@ -9,6 +9,9 @@
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_l0ba5"]
 size = Vector2(100, 21)
 
+[sub_resource type="RectangleShape2D" id="RoadExitShape"]
+size = Vector2(24, 58)
+
 [node name="Level 9 (hostel)" type="Node2D" unique_id=205565167]
 
 [node name="Hostel" type="Sprite2D" parent="." unique_id=1275315210]
@@ -18,7 +21,7 @@ scale = Vector2(0.9, 0.675)
 texture = ExtResource("1_r6ba8")
 
 [node name="Player" parent="." unique_id=502446375 instance=ExtResource("1_12bq4")]
-position = Vector2(1071, 490)
+position = Vector2(1062, 473)
 
 [node name="End" type="StaticBody2D" parent="." unique_id=1990891832]
 
@@ -32,8 +35,27 @@ next_scene = "res://Global_Map.tscn"
 complete_level = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="EXIT GLOBAL" unique_id=833797067]
+position = Vector2(1057, 502)
+shape = SubResource("RoadExitShape")
+
+[node name="HostelDoor" type="Area2D" parent="."]
 position = Vector2(645, 151.5)
+script = ExtResource("3_jg7fx")
+next_scene = "res://hostel_entrance.tscn"
+enter_on_approach = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HostelDoor"]
 shape = SubResource("RectangleShape2D_l0ba5")
+
+[node name="DoorLabel" type="Label" parent="HostelDoor"]
+offset_left = -79.0
+offset_top = -35.0
+offset_right = 79.0
+offset_bottom = -13.0
+horizontal_alignment = 1
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 13
+text = "Вход в общагу"
 
 [node name="Kitchen" parent="." instance=ExtResource("quest_spot")]
 position = Vector2(480, 495)
@@ -42,10 +64,6 @@ role = "kitchen"
 [node name="Encore" parent="." instance=ExtResource("quest_spot")]
 position = Vector2(827, 388)
 role = "stage"
-
-[node name="NoticeBoard" parent="." instance=ExtResource("quest_spot")]
-position = Vector2(652, 267)
-role = "board"
 
 [node name="WalkTutorial" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("walk_tutorial")]
 player = NodePath("../Player")

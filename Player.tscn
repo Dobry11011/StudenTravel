@@ -4,8 +4,6 @@
 
 [ext_resource type="Script" uid="uid://cbvgj3r34c2kj" path="res://Player.gd" id="1_rv870"]
 [ext_resource type="Script" path="res://raccoon_follower.gd" id="raccoon_script"]
-[ext_resource type="Texture2D" path="res://textures/raccoon/walk.png" id="raccoon_walk"]
-[ext_resource type="Texture2D" path="res://textures/raccoon/petting.png" id="petting_pair"]
 [ext_resource type="Texture2D" uid="uid://ne8vmg183bxe" path="res://textures/Player/Idle_Down/image-Photoroom (3)_57.png" id="2_5ncpa"]
 [ext_resource type="Texture2D" uid="uid://c780jfl858c2w" path="res://textures/Player/Idle_Down/image-Photoroom (3)_59.png" id="3_wi0c6"]
 [ext_resource type="Texture2D" uid="uid://dchsqw7eslpjl" path="res://textures/Player/Idle_Down/image-Photoroom (3)_61.png" id="4_hp6x6"]
@@ -184,7 +182,6 @@ shape = SubResource("RectangleShape2D_l0ba5")
 visible = false
 texture_filter = 1
 scale = Vector2(0.23, 0.306667)
-texture = ExtResource("raccoon_walk")
 offset = Vector2(0, -67)
 hframes = 4
 vframes = 4
@@ -194,7 +191,6 @@ script = ExtResource("raccoon_script")
 [node name="PettingPair" type="Sprite2D" parent="."]
 visible = false
 texture_filter = 1
-texture = ExtResource("petting_pair")
 scale = Vector2(0.66, 0.88)
 hframes = 2
 vframes = 2

@@ -9,6 +9,21 @@ const RACCOON_SKINS := {
 	"skeleton": "Скелет", "red_panda": "Красная панда",
 	"tracksuit": "Гопник", "shark": "Акула",
 }
+# Opaque height of the first pose in each walk row and the battle READY pose.
+# The sheets share cell sizes, but the artwork has different padding.
+const RACCOON_HEIGHTS := {
+	"default": [125, 108, 104, 112, 111],
+	"firefighter": [119, 120, 120, 129, 165],
+	"skeleton": [128, 118, 118, 129, 165],
+	"red_panda": [125, 111, 111, 125, 156],
+	"tracksuit": [128, 109, 109, 129, 163],
+	"shark": [122, 116, 116, 130, 165],
+}
+
+func raccoon_size_factor(row: int) -> float:
+	var heights: Array = RACCOON_HEIGHTS.get(raccoon_skin, RACCOON_HEIGHTS.default)
+	return float(RACCOON_HEIGHTS.default[row]) / heights[row]
+
 var _raccoon_textures: Dictionary[String, Texture2D] = {}
 var raccoon_skin := "default":
 	set(value):
@@ -26,15 +41,58 @@ func raccoon_tint() -> Color:
 	return Color("#ffd48e") if raccoon_skin == "gold" else Color.WHITE
 
 func raccoon_portrait_texture() -> AtlasTexture:
+	if _raccoon_textures.has("portrait"):
+		return _raccoon_textures["portrait"] as AtlasTexture
 	var portrait := AtlasTexture.new()
 	portrait.atlas = raccoon_texture("walk")
 	var cell := portrait.atlas.get_size() / 4
 	portrait.region = Rect2(Vector2(0, cell.y * 3), cell)
+	var padding := (cell / raccoon_size_factor(3) - cell).round()
+	portrait.margin = Rect2((padding / 2).round(), padding)
 	portrait.filter_clip = true
+	_raccoon_textures["portrait"] = portrait
 	return portrait
+
+# Build once per skin. The costume sheets have a static, front-facing pet
+# beside the student's hand. Use left-facing poses that lean into each stroke.
+func petting_texture() -> Texture2D:
+	if raccoon_skin == "default":
+		return raccoon_texture("petting")
+	if _raccoon_textures.has("strokes"):
+		return _raccoon_textures.strokes
+	var pair := raccoon_texture("petting").get_image()
+	pair.convert(Image.FORMAT_RGBA8)
+	var walk := raccoon_texture("walk").get_image()
+	walk.convert(Image.FORMAT_RGBA8)
+	for pose in 4:
+		var origin := Vector2i(pose % 2, pose / 2) * 128
+		if raccoon_skin == "gold":
+			for y in range(69, 110):
+				for x in range(65, 112):
+					var pixel := origin + Vector2i(x, y)
+					pair.set_pixelv(pixel, pair.get_pixelv(pixel) * raccoon_tint())
+			continue
+		var hand := pair.get_region(Rect2i(origin + Vector2i(58, 64), Vector2i(22, 19)))
+		pair.fill_rect(Rect2i(origin + Vector2i(70, 69), Vector2i(48, 44)), Color.TRANSPARENT)
+		var pet := walk.get_region(Rect2i(pose * 144, 272, 144, 136))
+		pet = pet.get_region(pet.get_used_rect())
+		var height: int = [39, 36, 42, 39][pose]
+		var width := roundi(float(height) * pet.get_width() / pet.get_height())
+		pet.resize(width, height, Image.INTERPOLATE_LANCZOS)
+		var left: int = [68, 64, 65, 69][pose]
+		pair.blend_rect(pet, Rect2i(Vector2i.ZERO, pet.get_size()), origin + Vector2i(left, 110 - height))
+		# Keep the hand in front of the ears, including the raised fingertips.
+		if pose in [1, 2]:
+			var fingers := Vector2i(17, 16) if pose == 1 else Vector2i(21, 9)
+			pair.blend_rect(hand, Rect2i(Vector2i.ZERO, fingers), origin + Vector2i(58, 64))
+	_raccoon_textures.strokes = ImageTexture.create_from_image(pair)
+	return _raccoon_textures.strokes
 
 const SAVE_PATH := "user://savegame.json"
 const CREATOR_SLOT := 4
+const MAP_SCENE := "res://Global_Map.tscn"
+const INTRO_SCENES := ["res://Level 0.tscn", "res://corridor 1.tscn", "res://corridor 2.tscn", "res://level_1.tscn", "res://Level 2 (street).tscn"]
+var resume_scene := MAP_SCENE
 var selected_slot := 1
 var difficulty := 1
 const DIFFICULTIES := [
@@ -43,8 +101,14 @@ const DIFFICULTIES := [
 	{"name": "Отчисление", "hp": 1.12, "attack": 1.20, "item_limit": 1, "traffic_interval": 1.25, "items": {"medkit": 1, "strength": 0, "bomb": 0, "brick": 0, "adrenaline": 0}},
 ]
 const TRAINING_LEVEL := "training"
+const COURTYARD_LEVEL := "Courtyard"
+const HOSTEL_ENTRANCE_LEVEL := "Вход в общагу"
 const FIRST_BATTLE_LEVEL := "Level 3"
-const VICTORY_COINS := {"Level 3": 40, "Level 5": 50, "Level 7": 60, "Level 8": 70}
+const DUEL_LEVEL := "Level 7"
+const NIGHT_STREET_LEVEL := "NightStreet"
+const NIGHT_STREET_SCENE := "res://night_street.tscn"
+const GARAGES_LEVEL := "Level 8"
+const VICTORY_COINS := {COURTYARD_LEVEL: 40, "Level 3": 40, "Level 5": 50, "Level 7": 60, "Level 8": 70}
 
 const BATTLE_ITEMS := {
 	"medkit": {
@@ -97,7 +161,6 @@ const EQUIPMENT := {
 		"armor_7": {"name": "Джинсовка с мехом", "sprite": 6, "hp": 9, "defense": 4},
 		"armor_8": {"name": "Чёрный пуховик", "sprite": 7, "hp": 22, "defense": 0},
 		"armor_9": {"name": "Песочная парка", "sprite": 8, "hp": 12, "defense": 4},
-		"armor_10": {"name": "Белый бронежилет", "sprite": 9, "hp": 18, "defense": 2},
 	},
 	"weapon": {
 		"weapon_1": {"name": "Огнетушитель", "sprite": 0, "attack": 4, "crit_percent": 12, "crit_multiplier": 1.5, "set": 1},
@@ -118,12 +181,13 @@ const SET_BONUSES := {
 	3: {"attack": 2},
 	4: {"crit_percent": 5},
 }
+# Map locations with multiple exits remember which end the player left from.
+var map_exits: Dictionary[String, String] = {}
+var arrival_marker := ""
 var searched_dumpsters: Array[String] = []
 var lab_stage := ""
 var dance_steps: Array[int] = []
 var dance_matched := false
-var photo_requested := false
-var garden_photo: Dictionary = {}
 var money := 0:
 	set(value):
 		if money != value:
@@ -136,8 +200,9 @@ const LEVEL_ORDER: Array[String] = [
 	"Level 4 ( no fight )",
 	"Level 5",
 	"Level 6 ( no fight )",
-	"Level 7",
-	"Level 8",
+	DUEL_LEVEL,
+	NIGHT_STREET_LEVEL,
+	GARAGES_LEVEL,
 	"Level 9 ( no fight )",
 ]
 
@@ -154,6 +219,16 @@ var raccoon_joined := false
 
 func _ready() -> void:
 	load_slot(1)
+	get_tree().scene_changed.connect(_on_scene_changed)
+
+func _on_scene_changed() -> void:
+	var scene := get_tree().current_scene.scene_file_path
+	if scene == NIGHT_STREET_SCENE and COURTYARD_LEVEL not in unlocked_levels:
+		unlocked_levels.append(COURTYARD_LEVEL)
+		save_game()
+	elif has_saved_progress and resume_scene != MAP_SCENE and scene != resume_scene and (scene in INTRO_SCENES or scene == MAP_SCENE):
+		resume_scene = scene
+		save_game()
 
 func slot_path(slot: int) -> String:
 	return "user://savegame_slot_%d.json" % slot
@@ -180,6 +255,7 @@ func delete_slot(slot: int) -> bool:
 	return removed
 
 func start_new_game(slot: int, difficulty_id: int) -> void:
+	resume_scene = MAP_SCENE if slot == CREATOR_SLOT else INTRO_SCENES[0]
 	raccoon_skin = "default"
 	equipped.clear()
 	equipment_changed.emit()
@@ -193,12 +269,15 @@ func start_new_game(slot: int, difficulty_id: int) -> void:
 		unlocked_levels.assign(LEVEL_ORDER)
 	money = 1_000_000 if slot == CREATOR_SLOT else 0
 	searched_dumpsters.clear()
+	map_exits.clear()
+	arrival_marker = ""
 	_reset_quests()
 	item_counts.assign(DIFFICULTIES[difficulty].items)
 	has_saved_progress = true
 	save_game()
 
 func load_slot(slot: int) -> void:
+	resume_scene = MAP_SCENE
 	raccoon_skin = "default"
 	equipped.clear()
 	raccoon_joined = false
@@ -208,6 +287,8 @@ func load_slot(slot: int) -> void:
 	unlocked_levels = [LEVEL_ORDER[0]]
 	money = 0
 	searched_dumpsters.clear()
+	map_exits.clear()
+	arrival_marker = ""
 	_reset_quests()
 	difficulty = 1
 	item_counts.assign(DIFFICULTIES[difficulty].items)
@@ -222,8 +303,6 @@ func _reset_quests() -> void:
 	lab_stage = ""
 	dance_steps.clear()
 	dance_matched = false
-	photo_requested = false
-	garden_photo.clear()
 
 func set_lab_stage(stage: String) -> void:
 	lab_stage = stage
@@ -242,10 +321,6 @@ func _load_quests(data: Dictionary) -> void:
 		if dance_steps.size() != 3:
 			dance_steps.clear()
 	dance_matched = dance_steps.size() == 3 and data.get("matched") == true
-	photo_requested = data.get("requested") == true
-	var shot = data.get("photo", {})
-	if shot is Dictionary and shot.get("center") is float and shot.get("zoom") is float and shot.get("beat") is float:
-		garden_photo = {"center": clampf(shot.center, 0, 1), "zoom": clampf(shot.zoom, 1, 3), "beat": fposmod(shot.beat, 4.0)}
 
 func equip(slot: String, id: String) -> void:
 	if not EQUIPMENT.has(slot):
@@ -357,12 +432,15 @@ func complete_level(level_name_on_map: String, next_level_name_on_map: String = 
 func save_game() -> void:
 	if not has_saved_progress:
 		return
-	var save_file := FileAccess.open(slot_path(selected_slot), FileAccess.WRITE)
+	var path := slot_path(selected_slot)
+	var pending := path + ".tmp"
+	var save_file := FileAccess.open(pending, FileAccess.WRITE)
 	if save_file == null:
-		push_error("Не удалось открыть файл сохранения: %s" % SAVE_PATH)
+		push_error("Не удалось открыть файл сохранения: %s" % slot_path(selected_slot))
 		return
 
 	var save_data := {
+		"resume_scene": resume_scene,
 		"current_level_name": current_level_name,
 		"completed_levels": completed_levels,
 		"raccoon_joined": raccoon_joined,
@@ -372,13 +450,17 @@ func save_game() -> void:
 		"raccoon_skin": raccoon_skin,
 		"money": money,
 		"searched_dumpsters": searched_dumpsters,
-		"quests": {"lab": lab_stage, "dance": dance_steps, "matched": dance_matched,
-			"requested": photo_requested, "photo": garden_photo},
+		"map_exits": map_exits,
+		"quests": {"lab": lab_stage, "dance": dance_steps, "matched": dance_matched},
 		"difficulty": difficulty,
 	}
-	save_file.store_string(JSON.stringify(save_data))
+	var written := save_file.store_string(JSON.stringify(save_data))
+	save_file.flush()
+	written = written and save_file.get_error() == OK
 	save_file.close()
-	has_saved_progress = true
+	if not written or DirAccess.rename_absolute(pending, path) != OK:
+		push_error("Не удалось записать сохранение: %s" % path)
+		DirAccess.remove_absolute(pending)
 
 func load_game(path: String) -> void:
 	if not FileAccess.file_exists(path):
@@ -386,7 +468,7 @@ func load_game(path: String) -> void:
 
 	var save_file := FileAccess.open(path, FileAccess.READ)
 	if save_file == null:
-		push_error("Не удалось открыть файл сохранения: %s" % SAVE_PATH)
+		push_error("Не удалось открыть файл сохранения: %s" % path)
 		return
 
 	var save_data = JSON.parse_string(save_file.get_as_text())
@@ -394,7 +476,11 @@ func load_game(path: String) -> void:
 	if not save_data is Dictionary:
 		push_error("Файл сохранения повреждён: ожидался JSON-объект")
 		return
-	difficulty = clampi(int(save_data.get("difficulty", 1)), 0, DIFFICULTIES.size() - 1)
+	var saved_difficulty: Variant = save_data.get("difficulty", 1)
+	if save_data.get("resume_scene") in INTRO_SCENES:
+		resume_scene = save_data.resume_scene
+	if saved_difficulty is int or saved_difficulty is float or (saved_difficulty is String and saved_difficulty.is_valid_int()):
+		difficulty = clampi(int(saved_difficulty), 0, DIFFICULTIES.size() - 1)
 	var quests = save_data.get("quests", {})
 	if quests is Dictionary:
 		_load_quests(quests)
@@ -411,6 +497,11 @@ func load_game(path: String) -> void:
 				equipped[slot] = id
 	if saved_money is int or saved_money is float:
 		money = maxi(int(saved_money), 0)
+	var exits = save_data.get("map_exits", {})
+	if exits is Dictionary:
+		for location in exits:
+			if location is String and exits[location] is String and exits[location].is_valid_identifier():
+				map_exits[location] = exits[location]
 	var saved_dumpsters: Variant = save_data.get("searched_dumpsters", [])
 	if saved_dumpsters is Array:
 		searched_dumpsters.clear()
@@ -426,14 +517,14 @@ func load_game(path: String) -> void:
 				item_counts[item_id] = maxi(int(count), 0)
 
 	var saved_current_level: Variant = save_data.get("current_level_name", LEVEL_ORDER[0])
-	if saved_current_level is String and saved_current_level in LEVEL_ORDER:
+	if saved_current_level is String and (saved_current_level in LEVEL_ORDER or saved_current_level == COURTYARD_LEVEL):
 		current_level_name = saved_current_level
 
 	var saved_completed_levels: Variant = save_data.get("completed_levels", [])
 	if saved_completed_levels is Array:
 		completed_levels.clear()
 		for level_name in saved_completed_levels:
-			if level_name is String and (level_name in LEVEL_ORDER or level_name == TRAINING_LEVEL):
+			if level_name is String and (level_name in LEVEL_ORDER or level_name in [TRAINING_LEVEL, COURTYARD_LEVEL, HOSTEL_ENTRANCE_LEVEL]):
 				completed_levels.append(level_name)
 
 	var saved_unlocked_levels: Variant = save_data.get("unlocked_levels", [LEVEL_ORDER[0]])
@@ -442,9 +533,23 @@ func load_game(path: String) -> void:
 	if saved_unlocked_levels is Array:
 		unlocked_levels.clear()
 		for level_name in saved_unlocked_levels:
-			if level_name is String and level_name in LEVEL_ORDER:
+			if level_name is String and (level_name in LEVEL_ORDER or level_name == COURTYARD_LEVEL):
 				unlocked_levels.append(level_name)
 		if unlocked_levels.is_empty():
 			unlocked_levels.append(LEVEL_ORDER[0])
+
+	# Saves made before Night Street could unlock Garages directly after the duel.
+	if selected_slot == CREATOR_SLOT or DUEL_LEVEL in completed_levels:
+		if NIGHT_STREET_LEVEL not in unlocked_levels:
+			unlocked_levels.append(NIGHT_STREET_LEVEL)
+	# Older saves recorded the last selected location and the exit used there.
+	if COURTYARD_LEVEL not in unlocked_levels and (
+		NIGHT_STREET_LEVEL in completed_levels or current_level_name == NIGHT_STREET_LEVEL or NIGHT_STREET_SCENE in map_exits
+	):
+		unlocked_levels.append(COURTYARD_LEVEL)
+	if selected_slot != CREATOR_SLOT and NIGHT_STREET_LEVEL not in completed_levels and GARAGES_LEVEL not in completed_levels:
+		unlocked_levels.erase(GARAGES_LEVEL)
+		if current_level_name == GARAGES_LEVEL:
+			current_level_name = DUEL_LEVEL
 
 	has_saved_progress = true

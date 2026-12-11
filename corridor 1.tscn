@@ -1,9 +1,12 @@
 [gd_scene format=3 uid="uid://3ndgxjyoxahu"]
 
+[ext_resource type="PackedScene" path="res://quests/quest_spot.tscn" id="quest_spot"]
 [ext_resource type="Texture2D" uid="uid://bvymd1l3jntw4" path="res://textures/corridor/t.jpg" id="1_q07ex"]
 [ext_resource type="PackedScene" uid="uid://dsdq81px4guol" path="res://Player.tscn" id="2_7g236"]
 [ext_resource type="Script" path="res://level_exit.gd" id="3_7g236"]
 [ext_resource type="PackedScene" path="res://walk_tutorial.tscn" id="walk_tutorial"]
+
+[ext_resource type="PackedScene" path="res://dialogues/corridor_group.tscn" id="group"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_0pcn7"]
 size = Vector2(240, 22)
@@ -11,6 +14,7 @@ size = Vector2(240, 22)
 [node name="Corridor 1" type="Node2D" unique_id=1753845497]
 
 [node name="Corridor 1" type="Sprite2D" parent="." unique_id=1211422703]
+z_index = -2
 position = Vector2(576, 324)
 scale = Vector2(0.9, 0.5538461)
 texture = ExtResource("1_q07ex")
@@ -36,3 +40,13 @@ shape = SubResource("RectangleShape2D_0pcn7")
 player = NodePath("../Player")
 exit_zone = NodePath("../Area2D")
 exit_hint = "Нажми «Взаимодействовать», чтобы пройти дальше."
+
+[node name="Isaev" parent="." instance=ExtResource("quest_spot")]
+position = Vector2(994, 319)
+role = "isaev"
+
+[node name="Students" parent="." instance=ExtResource("group")]
+position = Vector2(594, 117)
+frames = Vector2i(1, 4)
+speakers = PackedStringArray("Хореограф", "Доцент")
+exchange = PackedStringArray("Тут репетиция?", "Тут матанализ!")

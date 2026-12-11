@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://p5xxhadl5yll"]
 
+[ext_resource type="PackedScene" path="res://quests/quest_spot.tscn" id="quest_spot"]
 [ext_resource type="Script" path="res://npc_blink.gd" id="blink"]
 [ext_resource type="PackedScene" uid="uid://dsdq81px4guol" path="res://Player.tscn" id="1_3hls8"]
 [ext_resource type="Texture2D" uid="uid://cv7ytmw56hnn2" path="res://textures/level 1/Y.jpg" id="2_hbghi"]
@@ -32,6 +33,7 @@ size = Vector2(82, 20)
 [node name="Level 1" type="Node2D" unique_id=527371911]
 
 [node name="OMSTU" type="Sprite2D" parent="." unique_id=1243985409]
+z_index = -2
 position = Vector2(576, 324)
 scale = Vector2(0.9, 0.8999999)
 texture = ExtResource("2_hbghi")
@@ -43,7 +45,7 @@ painted_eyes = Array[Rect2i]([Rect2i(0, 0, 4, 3), Rect2i(7, 0, 4, 3)])
 painted_lid = Color(0.246, 0.244, 0.255, 1)
 
 [node name="Player" parent="." unique_id=502446375 instance=ExtResource("1_3hls8")]
-position = Vector2(66, 182)
+position = Vector2(76, 207)
 
 [node name="StaticBody2D" type="StaticBody2D" parent="." unique_id=941461803]
 
@@ -141,6 +143,7 @@ offset_bottom = 127.0
 [node name="Exit" type="Area2D" parent="." unique_id=1114472484]
 script = ExtResource("8_bjebc")
 next_scene = "res://Level 2 (street).tscn"
+destination_marker = "UniversityEntrance"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Exit" unique_id=616520932]
 position = Vector2(576, 509)
@@ -150,3 +153,7 @@ shape = SubResource("RectangleShape2D_joesn")
 player = NodePath("../Player")
 exit_zone = NodePath("../Exit")
 exit_hint = "Нажми «Взаимодействовать», чтобы выйти на улицу."
+
+[node name="Isaev" parent="." instance=ExtResource("quest_spot")]
+position = Vector2(643, 290)
+role = "isaev"

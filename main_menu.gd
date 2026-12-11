@@ -109,7 +109,13 @@ func _start_game(slot: int, difficulty: int, scene_path: String) -> void:
 
 func _resume_game(slot: int) -> void:
 	GameState.load_slot(slot)
-	get_tree().change_scene_to_file("res://Global_Map.tscn")
+	if not GameState.has_saved_progress:
+		_clear_content()
+		_add_title("Не удалось загрузить ячейку %d" % slot)
+		_add_back_button(true)
+		chooser_content.get_child(-1).grab_focus()
+		return
+	get_tree().change_scene_to_file(GameState.resume_scene)
 
 
 func _show_music_choice(enter_game: Callable, go_back: Callable) -> void:

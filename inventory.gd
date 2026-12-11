@@ -21,7 +21,13 @@ var close_button: Button
 var details: ScrollContainer
 var description: Label
 var slots: Array[Button] = []
-var equipment_buttons: Dictionary[String, OptionButton] = {}
+var equipment_buttons: Dictionary[String, Button] = {}
+var equipment_column: VBoxContainer
+var equipment_list: VBoxContainer
+var hold_timer: Timer
+var held_button: Button
+var previewing := false
+var skin_label: Label
 var character_stats: Label
 var raccoon_portrait: TextureRect
 var skin_slot: OptionButton
@@ -143,10 +149,26 @@ func _build_overlay() -> void:
 
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color("#16171dfc")
+	panel_style.set_corner_radius_all(6)
+	panel_style.set_border_width_all(2)
+	panel_style.border_color = Color("#50474a")
+	panel_style.set_content_margin_all(7)
+	panel.add_theme_stylebox_override("panel", panel_style)
 	layout.add_child(panel)
-	var column := VBoxContainer.new()
+	equipment_column = VBoxContainer.new()
+	var column := equipment_column
 	column.add_theme_constant_override("separation", 8)
 	panel.add_child(column)
+	equipment_list = VBoxContainer.new()
+	equipment_list.hide()
+	panel.add_child(equipment_list)
+	hold_timer = Timer.new()
+	hold_timer.one_shot = true
+	hold_timer.wait_time = 0.45
+	hold_timer.timeout.connect(_preview_equipment)
+	add_child(hold_timer)
 	character_stats = Label.new()
 	character_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	character_stats.add_theme_font_override("font", ThemeDB.fallback_font)
@@ -174,7 +196,7 @@ func _build_overlay() -> void:
 	portraits.add_child(raccoon_portrait)
 	_add_equipment_slot("armor", column)
 	_add_equipment_slot("weapon", column)
-	var skin_label := Label.new()
+	skin_label = Label.new()
 	skin_label.text = "Скин енота"
 	skin_label.add_theme_font_override("font", ThemeDB.fallback_font)
 	column.add_child(skin_label)
@@ -193,7 +215,10 @@ func _build_overlay() -> void:
 func _input(event: InputEvent) -> void:
 	if overlay.visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_close()
+		if equipment_list.visible:
+			_hide_equipment_list()
+		else:
+			_close()
 
 
 func _on_scene_changed() -> void:
@@ -219,8 +244,7 @@ func _open() -> void:
 	_refresh_skin()
 	_update_character_stats()
 	for slot in equipment_buttons:
-		var ids: Array = GameState.EQUIPMENT[slot].keys()
-		equipment_buttons[slot].select(ids.find(GameState.equipped.get(slot, "")) + 1)
+		_refresh_equipment_button(slot)
 	if displayed_counts != GameState.item_counts:
 		for slot in slots:
 			slot.hide()
@@ -231,7 +255,7 @@ func _open() -> void:
 			var count: int = displayed_counts[item_id]
 			if count > 0:
 				_add_slot(item_id, count, slots.size())
-	description.text = "Выберите предмет или экипировку"
+	description.text = "Выбери предмет или удерживай экипировку, чтобы увидеть характеристики."
 	details.scroll_vertical = 0
 
 	open_button.hide()
@@ -245,6 +269,7 @@ func _open() -> void:
 func _close() -> void:
 	if overlay == null or not overlay.visible:
 		return
+	_hide_equipment_list()
 	overlay.hide()
 	set_process_input(false)
 	if paused_by_inventory:
@@ -296,43 +321,130 @@ func _add_equipment_slot(slot: String, column: VBoxContainer) -> void:
 	label.add_theme_font_override("font", ThemeDB.fallback_font)
 	label.add_theme_font_size_override("font_size", 16)
 	column.add_child(label)
-	var button := OptionButton.new()
-	button.fit_to_longest_item = false
-	button.add_theme_constant_override("icon_max_width", 26)
-	button.add_theme_font_override("font", ThemeDB.fallback_font)
-	button.add_theme_font_size_override("font_size", 16)
-	button.add_item("Пусто")
-	for id in GameState.EQUIPMENT[slot]:
-		var item: Dictionary = GameState.EQUIPMENT[slot][id]
-		var index := button.item_count
-		var title: String = item.get("name", "%s №%02d" % [label.text, index])
-		var stats: String
-		if slot == "armor":
-			stats = "+%d HP, +%d к защите" % [item.hp, item.defense]
-		else:
-			stats = "+%d к атаке, шанс крита %d%%, урон ×%s" % [item.attack, item.crit_percent, str(item.crit_multiplier).replace(".", ",")]
-		if item.has("set"):
-			title += " · комплект %d" % item.set
-			stats += "\nБонус пары: " + _set_bonus_text(item.set)
-		button.add_icon_item(preload("res://equipment_visual.gd").item_icon(slot, item.sprite), title)
-		button.get_popup().set_item_icon_max_width(index, 28)
-		button.set_item_metadata(index, id)
-		button.get_popup().set_item_tooltip(index, stats)
+	var button := _gear_button(slot, "")
+	button.pressed.connect(_open_equipment_list.bind(slot))
 	column.add_child(button)
 	equipment_buttons[slot] = button
-	button.item_selected.connect(func(index: int) -> void:
-		if index > 0:
-			GameState.equip(slot, button.get_item_metadata(index))
-			description.text = "%s · %s" % [button.get_item_text(index), button.get_popup().get_item_tooltip(index)]
-		else:
-			GameState.equip(slot, "")
-			description.text = "%s · пусто" % label.text
-		_update_character_stats()
-		GameState.save_game()
-	)
+
+
+func _gear_button(slot: String, id: String) -> Button:
+	var button := Button.new()
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.clip_text = true
+	button.custom_minimum_size.y = 44
+	button.add_theme_constant_override("icon_max_width", 30)
+	button.add_theme_font_override("font", ThemeDB.fallback_font)
+	button.add_theme_font_size_override("font_size", 15)
+	button.add_theme_color_override("font_pressed_color", Color("#ffce80"))
+	_set_gear_text(button, slot, id)
+	button.button_down.connect(_begin_hold.bind(button))
+	button.button_up.connect(hold_timer.stop)
+	return button
+
+
+func _set_gear_text(button: Button, slot: String, id: String) -> void:
+	var item: Dictionary = GameState.EQUIPMENT[slot].get(id, {})
+	if item.is_empty():
+		button.text = "Пусто"
+		button.icon = null
+		button.tooltip_text = ""
+		return
+	button.icon = preload("res://equipment_visual.gd").item_icon(slot, item.sprite)
+	button.text = item.name
+	if slot == "armor":
+		button.tooltip_text = "+%d HP, +%d к защите" % [item.hp, item.defense]
+	else:
+		button.tooltip_text = "+%d к атаке, шанс крита %d%%, урон ×%s" % [item.attack, item.crit_percent, str(item.crit_multiplier).replace(".", ",")]
+	if item.has("set"):
+		button.text += " · комплект %d" % item.set
+		button.tooltip_text += "\nБонус пары: " + _set_bonus_text(item.set)
+
+
+func _refresh_equipment_button(slot: String) -> void:
+	var button := equipment_buttons[slot]
+	_set_gear_text(button, slot, GameState.equipped.get(slot, ""))
+	button.text += "  ▾"
+
+
+func _begin_hold(button: Button) -> void:
+	held_button = button
+	previewing = false
+	if not button.tooltip_text.is_empty():
+		hold_timer.start()
+
+
+func _preview_equipment() -> void:
+	if is_instance_valid(held_button) and held_button.is_pressed() and held_button.is_visible_in_tree():
+		previewing = true
+		_show_stats(held_button)
+
+
+func _show_stats(button: Button) -> void:
+	description.text = button.text.trim_suffix("  ▾")
+	if not button.tooltip_text.is_empty():
+		description.text += " · " + button.tooltip_text
+	details.scroll_vertical = 0
+
+
+func _open_equipment_list(slot: String) -> void:
+	if previewing and held_button == equipment_buttons[slot]:
+		return
+	equipment_column.hide()
+	equipment_list.show()
+	var done := Button.new()
+	done.text = "Назад"
+	done.custom_minimum_size.y = 44
+	done.pressed.connect(_hide_equipment_list)
+	equipment_list.add_child(done)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	equipment_list.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(rows)
+	for id in [""] + GameState.EQUIPMENT[slot].keys():
+		var button := _gear_button(slot, id)
+		button.pressed.connect(_select_equipment.bind(slot, id, button))
+		rows.add_child(button)
+		if id == GameState.equipped.get(slot, ""):
+			button.add_theme_color_override("font_color", Color("#ffce80"))
+			button.add_theme_color_override("font_focus_color", Color("#ffce80"))
+			button.grab_focus()
+			scroll.ensure_control_visible.call_deferred(button)
+	description.text = "Удерживай предмет, чтобы посмотреть характеристики. Нажми один раз, чтобы выбрать."
+
+
+func _select_equipment(slot: String, id: String, button: Button) -> void:
+	if previewing and held_button == button:
+		return
+	GameState.equip(slot, id)
+	_show_stats(button)
+	_refresh_equipment_button(slot)
+	_update_character_stats()
+	_hide_equipment_list()
+	GameState.save_game()
+
+
+func _hide_equipment_list() -> void:
+	hold_timer.stop()
+	held_button = null
+	previewing = false
+	equipment_list.hide()
+	for child in equipment_list.get_children():
+		equipment_list.remove_child(child)
+		child.queue_free()
+	equipment_column.show()
 
 
 func _refresh_skin() -> void:
+	var joined := GameState.has_raccoon_companion()
+	skin_label.visible = joined
+	skin_slot.visible = joined
+	raccoon_portrait.visible = joined
+	if not joined:
+		raccoon_portrait.texture = null
+		return
 	skin_slot.select(GameState.RACCOON_SKINS.keys().find(GameState.raccoon_skin))
 	raccoon_portrait.texture = GameState.raccoon_portrait_texture()
 	raccoon_portrait.self_modulate = GameState.raccoon_tint()

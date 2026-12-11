@@ -10,6 +10,7 @@ const DIVIDER_CLEARANCE := 14.0
 const LOWER_CURB_PX := 495.0
 const ROUTE_LENGTH := 2304.0
 const CAR_MARGIN := 80.0
+const CAR_WIDTH := 112.0
 const TRAFFIC_SPEED := [280.0, 310.0, 350.0]
 const OUTER_LANES := [344.0, 422.0]
 const CENTER_LANE := 384.0
@@ -66,6 +67,8 @@ class TrafficCar extends Sprite2D:
 				tip + Vector2(-7, -5 * direction), tip + Vector2(7, -5 * direction)]), color)
 
 	func touches_feet(feet: Vector2) -> bool:
+		if absf(position.x - feet.x) > CAR_WIDTH * 0.5 + 4.0:
+			return false
 		# Sample the narrow support area between the shoes in world coordinates.
 		for dx: float in [-4.0, 0.0, 4.0]:
 			var point := to_local(feet + Vector2(dx, 0.0))
@@ -120,7 +123,7 @@ func _resize_bridge() -> void:
 	bridge.region_rect = Rect2(0, 0, (start_x + ROUTE_LENGTH + view_size.x) / bridge.scale.x, bridge.texture.get_height())
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if player.petting_pair.visible:
 		return
 	var vertical_input := Input.get_axis("ui_up", "ui_down")
@@ -201,7 +204,7 @@ func _add_car(spawn_x: float, lane: float, speed: float, model: Texture2D) -> Tr
 	var car := TrafficCar.new()
 	car.speed = speed
 	car.texture = model
-	car.scale = Vector2.ONE * (112.0 / car.texture.get_width())
+	car.scale = Vector2.ONE * (CAR_WIDTH / car.texture.get_width())
 	car.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	car.position = Vector2(spawn_x, lane)
 	car.z_index = floori(lane)
@@ -277,7 +280,7 @@ func _build_hud() -> void:
 	hud_layer.add_child(hud)
 
 	_progress_label = Label.new()
-	_progress_label.position = Vector2(24, 18)
+	_progress_label.position = Vector2(180, 18)
 	_progress_label.add_theme_font_size_override("font_size", 24)
 	_progress_label.add_theme_color_override("font_color", Color.WHITE)
 	_progress_label.text = "ДО ФИНИША: 100%"
@@ -309,7 +312,7 @@ func _show_result(won: bool) -> void:
 	$DodgeControls.hide()
 	$Player/CanvasLayer.hide()
 	$Player/WalkingMenu.hide()
-	set_process(false)
+	set_physics_process(false)
 	GameSettings.vibrate_result(won)
 	player_sprite.stop()
 	if won:

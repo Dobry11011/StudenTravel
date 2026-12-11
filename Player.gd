@@ -15,9 +15,15 @@ var equipment_visual := Gear.new()
 var searching_dumpster := false
 var last_direction := "down"
 var interaction_targets: Array[Area2D] = []
+var last_feet_y := INF
 
 
 func _ready() -> void:
+	if not GameState.arrival_marker.is_empty():
+		var marker := get_parent().get_node_or_null(GameState.arrival_marker) as Marker2D
+		GameState.arrival_marker = ""
+		if marker:
+			global_position += marker.global_position - player_collider.global_position
 	animated_sprite.add_child(equipment_visual)
 	petting_pair.add_child(Gear.new(Gear.View.PETTING))
 	pet_button.visible = GameState.has_raccoon_companion()
@@ -33,7 +39,7 @@ func _on_pet_pressed() -> void:
 	# Anchor the student's shoes in the shared frames at the player's feet.
 	var side := -1.0 if petting_pair.flip_h else 1.0
 	petting_pair.position = player_collider.position + Vector2(side * 17.0, -33.0)
-	petting_pair.texture = GameState.raccoon_texture("petting")
+	petting_pair.texture = GameState.petting_texture()
 	petting_pair.frame = 0
 	petting_pair.show()
 	animated_sprite.hide()
@@ -74,6 +80,8 @@ func play_dumpster_search(target: Vector2) -> void:
 
 
 func add_interaction_target(target: Area2D) -> void:
+	if target in interaction_targets:
+		return
 	interaction_targets.append(target)
 	target.tree_exiting.connect(remove_interaction_target.bind(target), CONNECT_ONE_SHOT)
 	interact_button.show()
@@ -113,15 +121,21 @@ func _physics_process(_delta):
 	if joystick:
 		direction = joystick.pos_vector
 	
+	if direction == Vector2.ZERO:
+		direction = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if direction != Vector2.ZERO:
 		velocity = direction * SPEED
 		choose_animation(direction)
 	else:
 		velocity = velocity.move_toward(Vector2.ZERO, SPEED)
-		play_idle_animation()
+		if not String(animated_sprite.animation).begins_with("idle_"):
+			play_idle_animation()
 
-	move_and_slide()
-	_update_npc_depth()
+	if velocity != Vector2.ZERO:
+		move_and_slide()
+	if last_feet_y != player_collider.global_position.y:
+		last_feet_y = player_collider.global_position.y
+		_update_npc_depth()
 	if not interaction_targets.is_empty():
 		interact_button.text = _closest_target().interaction_prompt()
 

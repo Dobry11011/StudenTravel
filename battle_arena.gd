@@ -1,15 +1,18 @@
 extends Node2D
 
 const BattleUnit := preload("res://battle_unit.gd")
+const STANDARD_GRID_SCALE := Vector2(1.6387, 0.9258)
 
 @export var grid_position := Vector2(-350.4, 76.6)
-@export var grid_scale := Vector2(1.6387, 0.9258)
+@export var grid_scale := STANDARD_GRID_SCALE
 @export var cell_hitbox_size := Vector2(60, 60)
 @export var cell_visual_size := Vector2(60, 60)
 @export var use_template_layout := false
 @export var obstacles: Array[Vector2i] = []
 @export var reinforcement_threshold := 0
 @export var training_battle := false
+@export var encounter_id := ""
+@export var guest_raccoon := false
 @export var enemy_sheet: Texture2D = preload("res://textures/BattleArena/enemies/tracksuits.png")
 @export var cell_spacing := Vector2(64, 64)
 
@@ -72,11 +75,13 @@ func _ready() -> void:
 	$Cells.position = grid_position
 	$Cells.scale = grid_scale
 	$Units.position = grid_position
-	$Units.scale = grid_scale
+	# Character art and attack poses are sized for the standard arena's proportions.
+	var unit_scale := STANDARD_GRID_SCALE * (grid_scale.y / STANDARD_GRID_SCALE.y)
+	$Units.scale = unit_scale
 	$Units.y_sort_enabled = true
 	if use_template_layout:
 		normalize_from_templates()
-	if not training_battle and GameState.has_raccoon_companion():
+	if guest_raccoon or (not training_battle and GameState.has_raccoon_companion()):
 		defender.use_raccoon_appearance()
 	striker.show_hero_equipment()
 
@@ -89,12 +94,17 @@ func _ready() -> void:
 		cell.tile.polygon = polygon
 		cells_by_position[cell.grid_position] = cell
 		cell.obstacle = cell.grid_position in obstacles
+		if training_battle and cell.obstacle:
+			cell.obstacle_texture = preload("res://textures/BattleArena/obstacles/striped_barrier.png")
 		cell.set_highlighted(false)
 
 	var appearances := range(enemy_sheet.get_width() / preload("res://battle_unit.gd").ENEMY_FRAME_SIZE.x)
 	appearances.shuffle()
 	var enemy_index := 0
 	for unit in units:
+		# Keep the selection and target overlays fitted to the actual tiles.
+		unit.selected_marker.scale *= grid_scale / unit_scale
+		unit.attack_marker.scale *= grid_scale / unit_scale
 		if unit.team == "enemy":
 			unit.set_enemy_appearance(enemy_sheet, appearances[enemy_index % appearances.size()])
 			enemy_index += 1
@@ -717,13 +727,17 @@ func show_victory() -> void:
 		result_title.text = "ОБУЧЕНИЕ ПРОЙДЕНО"
 	else:
 		GameState.item_counts.assign(stock)
-		# A battle launched directly from the editor may bypass map selection.
-		var scene := get_tree().current_scene
-		if scene:
-			var level_id: Variant = preload("res://global_map.gd").LEVEL_SCENES.find_key(scene.scene_file_path)
-			if level_id != null:
-				GameState.current_level_name = level_id
-		var coins := GameState.complete_current_level()
+		var coins: int
+		if encounter_id.is_empty():
+			# A battle launched directly from the editor may bypass map selection.
+			var scene := get_tree().current_scene
+			if scene:
+				var level_id: Variant = preload("res://global_map.gd").LEVEL_SCENES.find_key(scene.scene_file_path)
+				if level_id != null:
+					GameState.current_level_name = level_id
+			coins = GameState.complete_current_level()
+		else:
+			coins = GameState.complete_level(encounter_id)
 		result_title.text = "ПОБЕДА!"
 		if coins > 0:
 			result_title.text += "\n+%d монет" % coins

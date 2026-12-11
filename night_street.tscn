@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://quests/quest_spot.tscn" id="quest_spot"]
 [ext_resource type="Texture2D" path="res://textures/night_street/west.png" id="west"]
 [ext_resource type="Texture2D" path="res://textures/night_street/east.png" id="east"]
 [ext_resource type="PackedScene" path="res://Player.tscn" id="player"]
@@ -16,6 +17,26 @@ void fragment() {
 
 [sub_resource type="ShaderMaterial" id="SoftEdge"]
 shader = SubResource("StreetJoin")
+
+[sub_resource type="Shader" id="PassageEdges"]
+code = "shader_type canvas_item;
+uniform vec4 bounds;
+varying vec2 point;
+void vertex() {
+	point = VERTEX;
+}
+void fragment() {
+	vec2 edge = min(point - bounds.xy, bounds.zw - point);
+	COLOR.a *= smoothstep(0.0, 5.0, edge.x) * smoothstep(0.0, 14.0, edge.y);
+}"
+
+[sub_resource type="ShaderMaterial" id="WestPath"]
+shader = SubResource("PassageEdges")
+shader_parameter/bounds = Vector4(512, 274, 566, 403)
+
+[sub_resource type="ShaderMaterial" id="EastPath"]
+shader = SubResource("PassageEdges")
+shader_parameter/bounds = Vector4(532, 298, 571, 452)
 
 [sub_resource type="RectangleShape2D" id="Counter"]
 size = Vector2(156, 68)
@@ -105,11 +126,24 @@ dumpster_id = "night_street_east_south_shed"
 
 [node name="WalkableStreet" type="CollisionPolygon2D" parent="StreetBounds"]
 build_mode = 1
-polygon = PackedVector2Array(16, 252, 3512, 252, 3512, 446, 2610, 446, 2610, 625, 3512, 625, 3512, 646, 16, 646, 16, 611, 777, 611, 777, 446, 16, 446)
+polygon = PackedVector2Array(16, 252, 3512, 252, 3512, 406, 2535, 406, 2535, 625, 3512, 625, 3512, 646, 16, 646, 16, 611, 778, 611, 778, 405, 115, 405, 82, 383, 16, 383)
 
 [node name="FencedGarages" type="CollisionPolygon2D" parent="StreetBounds"]
 build_mode = 1
-polygon = PackedVector2Array(848, 446, 2540, 446, 2540, 625, 1740, 625, 1680, 611, 848, 611)
+polygon = PackedVector2Array(859, 405, 2481, 406, 2481, 625, 1740, 625, 1680, 611, 859, 611)
+
+[node name="WestPassage" type="Polygon2D" parent="West"]
+material = SubResource("WestPath")
+texture = ExtResource("west")
+polygon = PackedVector2Array(512, 274, 566, 274, 566, 403, 512, 403)
+uv = PackedVector2Array(380, 202, 380, 256, 509, 256, 509, 202)
+vertex_colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 0.9, 0.9, 0.9, 1, 0.9, 0.9, 0.9, 1)
+
+[node name="EastPassage" type="Polygon2D" parent="East"]
+material = SubResource("EastPath")
+texture = ExtResource("east")
+polygon = PackedVector2Array(532, 298, 571, 298, 571, 452, 532, 452)
+uv = PackedVector2Array(319, 228, 319, 267, 473, 267, 473, 228)
 
 [node name="Player" parent="." instance=ExtResource("player")]
 position = Vector2(150, 305)
@@ -128,18 +162,27 @@ script = ExtResource("shop")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Kiosk"]
 shape = SubResource("Counter")
 
-[node name="StartExit" type="Area2D" parent="."]
+[node name="WestEntrance" type="Marker2D" parent="."]
+position = Vector2(145, 349)
+
+[node name="EastEntrance" type="Marker2D" parent="."]
+position = Vector2(3385, 349)
+
+[node name="StartExit" type="Area2D" parent="." node_paths=PackedStringArray("return_marker")]
 position = Vector2(62, 349)
 script = ExtResource("exit")
+return_marker = NodePath("../WestEntrance")
 next_scene = "res://Global_Map.tscn"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StartExit"]
 shape = SubResource("MapExit")
 
-[node name="MapExit" type="Area2D" parent="."]
+[node name="MapExit" type="Area2D" parent="." node_paths=PackedStringArray("return_marker")]
 position = Vector2(3470, 349)
 script = ExtResource("exit")
+return_marker = NodePath("../EastEntrance")
 next_scene = "res://Global_Map.tscn"
+complete_level = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="MapExit"]
 shape = SubResource("MapExit")
@@ -147,10 +190,14 @@ shape = SubResource("MapExit")
 [node name="Guide" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("guide")]
 player = NodePath("../Player")
 exit_zone = NodePath("../MapExit")
-intro_hint = "Ларёк «Продукты» дальше по улице. Иди направо и подойди к витрине."
-exit_hint = "Нажми «Взаимодействовать», чтобы вернуться на карту."
+intro_hint = "Ларёк «Продукты» в середине улицы. Подойди к витрине, чтобы открыть магазин."
+exit_hint = "Выйди здесь, чтобы завершить «Ночную улицу» и открыть «Гаражи»."
 
 [node name="StartExitGuide" parent="." node_paths=PackedStringArray("player", "exit_zone") instance=ExtResource("guide")]
 player = NodePath("../Player")
 exit_zone = NodePath("../StartExit")
 exit_hint = "Нажми «Взаимодействовать», чтобы вернуться на карту."
+
+[node name="Isaev" parent="." instance=ExtResource("quest_spot")]
+position = Vector2(450, 291)
+role = "isaev"

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StudenTravel · Портирование на Android</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:850px;padding:4vw 5%;font:17px/1.58 system-ui;color:#192f40;background:#fafbf8}header{background:#123947;color:white;padding:6%;border-radius:18px}header p{margin-bottom:0}h1{font-size:clamp(28px,5vw,44px);line-height:1.12;margin:14px 0}small{letter-spacing:2px;color:#91ebd2;font-weight:bold}h2{font-size:24px;border-top:2px solid #bcd9d1;padding-top:18px;margin-top:36px;line-height:1.3}h3,a{color:#006954}li{margin:9px 0}ol,ul{padding-left:24px}code,pre{font: .9em/1.55 Consolas,monospace;overflow-wrap:anywhere}code{background:#e4efed;padding:2px 4px}pre{background:#153442;color:white;padding:16px;border-radius:10px;white-space:pre-wrap}aside{background:#fff0cf;padding:15px;border-left:4px solid #ce8411}nav{margin:20px 0}nav a{margin-right:16px;display:inline-block}td,th{padding:10px 7px;border-bottom:1px solid #cddedc;text-align:left;vertical-align:top}table{border-collapse:collapse;width:100%}label{display:block;margin:12px 0}input{accent-color:#006954;width:17px;height:17px}input:checked+span{text-decoration:line-through;color:#50736b}@media print{body{font-size:11pt;padding:0}header,pre{background:white;color:black;padding:0}small{color:#006954}nav,button{display:none}h2,h3{break-after:avoid}li,tr,pre,aside,label{break-inside:avoid}}
+</style>
+<header><small>STUDENTRAVEL &nbsp; / &nbsp; GODOT 4.7 &nbsp; / &nbsp; WINDOWS</small><h1>Как собрать и проверить игру на Android</h1><p>От исходников до первого APK на телефоне и подписанной сборки для выпуска.</p></header>
+<nav><a href="#setup">Установка</a><a href="#apk">Первый APK</a><a href="#test">Проверки</a><a href="#fix">Ошибки</a><a href="#release">Выпуск</a></nav>
+<p><b>Начните с пробного APK.</b> В проекте уже есть профиль Android, экранный джойстик и поддержка касаний. Для первого запуска достаточно настроить инструменты, экспортировать проект и установить его на телефон. Переписывать игру на Java или Kotlin не требуется.</p>
+<aside>Инструкция составлена по рабочей копии StudenTravel. Убедитесь, что у всей команды одна версия исходников, включая <code>export_presets.cfg</code>. Проверка на устройстве ещё предстоит.</aside>
+<h2 id="setup">01 &nbsp; Подготовьте компьютер</h2>
+<ol>
+<li>Получите полную папку проекта с <code>project.godot</code>, сценами, скриптами, текстурами и шрифтами. Сохраните копию или создайте отдельную ветку для правок. Один исполняемый файл Windows для этого способа не подходит.</li>
+<li>Скачайте обычную версию <a href="https://godotengine.org/download/archive/">Godot для Windows</a>. Проект указывает ветку 4.7, а сценарий сборки iOS использует 4.7.2-stable. Начните с этой версии, если команда не закрепила другую. Для GDScript достаточно стандартной редакции.</li>
+<li>В менеджере проектов нажмите <b>Import</b>, выберите <code>project.godot</code> и откройте проект. Дождитесь импорта ресурсов. Нажмите F5, дойдите до меню и запустите уровень. Если уже здесь есть ошибки загрузки, сначала восстановите отсутствующие файлы.</li>
+<li>В меню <b>Editor → Manage Export Templates</b> скачайте и установите шаблоны именно для запущенной версии редактора. Если скачивание не работает, возьмите файл <code>.tpz</code> того же выпуска из архива Godot и выберите <b>Install from File</b>.</li>
+<li>Установите <a href="https://adoptium.net/temurin/releases/?version=17">OpenJDK 17</a> для Windows x64. Выбирайте пакет JDK. Затем установите <a href="https://developer.android.com/studio">Android Studio</a>, запустите её и завершите мастер установки SDK.</li>
+<li>На стартовом экране Android Studio откройте <b>More Actions → SDK Manager</b>. В открытом проекте он доступен в меню Tools. Скопируйте значение <b>Android SDK Location</b>. Включите <b>Show Package Details</b>, чтобы увидеть точные версии.</li>
+</ol>
+<table><tr><th>Вкладка</th><th>Компоненты по документации Godot 4.7</th></tr>
+<tr><td>SDK Platforms</td><td>Android 15, SDK Platform 35</td></tr>
+<tr><td>SDK Tools</td><td>Platform-Tools 35.0.0 или новее, Build-Tools 35.0.1, Command-line Tools (latest)</td></tr>
+<tr><td>SDK Tools</td><td>NDK (Side by side) 28.1.13356709 и CMake 3.10.2.4988404</td></tr></table>
+<p>Нажмите <b>Apply</b>, примите лицензии и дождитесь установки. Другие версии SDK можно оставить. Эти версии взяты из <a href="https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html">руководства Godot 4.7</a>. Требования магазина к целевой версии Android проверяются отдельно перед выпуском.</p>
+<h2>02 &nbsp; Укажите пути в Godot</h2>
+<p>Откройте <b>Editor → Editor Settings → Export → Android</b>. Если раздел не виден, введите Android в поиске настроек редактора. Каждый разработчик настраивает пути на своём компьютере.</p>
+<ul><li><b>Java SDK Path</b> — папка установленного JDK, внутри которой есть <code>bin\java.exe</code> и <code>bin\keytool.exe</code>. Выберите корневой каталог JDK.</li>
+<li><b>Android SDK Path</b> — путь из SDK Manager. Обычно это <code>C:\Users\ИМЯ\AppData\Local\Android\Sdk</code>. Внутри должен быть <code>platform-tools\adb.exe</code>.</li></ul>
+<p>Проверка в PowerShell для стандартного пути SDK. Если путь другой, замените значение первой строки. Оставьте окно открытым для следующих команд.</p>
+<pre>$sdk = "$env:LOCALAPPDATA\Android\Sdk"
+$adb = Join-Path $sdk 'platform-tools\adb.exe'
+&amp; $adb version
+Test-Path "$sdk\build-tools\35.0.1\apksigner.bat"
+Test-Path "$sdk\platforms\android-35\android.jar"</pre>
+<p>Ожидаются версия Android Debug Bridge и два значения <code>True</code>. При <code>False</code> проверьте каталог и установку соответствующего пакета.</p>
+<h2 id="apk">03 &nbsp; Соберите первый APK</h2>
+<ol>
+<li>В Godot откройте <b>Project → Export</b>. Выберите существующий профиль <b>Android</b>. Если его нет, проверьте наличие командного файла <code>export_presets.cfg</code>. При необходимости создайте профиль через <b>Add → Android</b> и сверьте параметры ниже.</li>
+<li>Оставьте <b>Use Gradle Build</b> выключенным для первого APK. В профиле выбрана архитектура <code>arm64-v8a</code>. Она подходит для телефона с 64-разрядной системой ARM. Для эмулятора x86_64 включите соответствующую архитектуру.</li>
+<li>Сохраните идентификатор <code>com.dobrygyga.StudenTravel</code> с точным регистром. Включены подпись, разрешения Internet и Vibrate. Фильтр экспорта охватывает все ресурсы. Для первого теста оставьте эти настройки.</li>
+<li>Создайте в домашней папке Windows каталог <code>Games</code>. В PowerShell это можно сделать командой ниже.</li></ol>
+<pre>New-Item -ItemType Directory -Force "$HOME\Games"</pre>
+<p>Нажмите <b>Export Project</b>, включите <b>Export With Debug</b> и выберите в созданной папке имя <code>StudenTravel-debug.apk</code>. Путь в профиле уже указывает на другую папку и старое имя версии, поэтому выберите место сохранения вручную. Кнопка <b>Export PCK/ZIP</b> создаёт только данные игры.</p>
+<h3>Повторная сборка через PowerShell</h3>
+<p>Этот шаг необязателен. После настройки редактора замените путь к консольному файлу Godot на свой. Папка проекта в примере соответствует рабочей копии.</p>
+<pre>$godot = 'C:\Godot\Godot_v4.7.2-stable_win64_console.exe'
+$project = 'C:\studen-travel'
+&amp; $godot --headless --path $project --import
+if ($LASTEXITCODE -ne 0) { throw 'Ошибка импорта' }
+&amp; $godot --headless --path $project --export-debug "Android" "$HOME\Games\StudenTravel-debug.apk"
+if ($LASTEXITCODE -ne 0) { throw 'Ошибка экспорта' }</pre>
+<h2>04 &nbsp; Установите игру на телефон</h2>
+<ol><li>Откройте сведения о телефоне и нажмите семь раз на номер сборки. После активации режима разработчика включите в нём отладку по USB. Названия пунктов зависят от производителя.</li>
+<li>Подключите телефон кабелем с передачей данных, разблокируйте экран и подтвердите ключ отладки своего компьютера. Выполните команды в том же окне PowerShell.</li></ol>
+<pre>&amp; $adb devices
+&amp; $adb shell getprop ro.product.cpu.abilist</pre>
+<p>У единственного подключённого телефона должен быть статус <code>device</code>, а в списке архитектур — <code>arm64-v8a</code>. Теперь установите APK.</p>
+<pre>&amp; $adb install -r "$HOME\Games\StudenTravel-debug.apk"</pre>
+<p>После <code>Success</code> откройте StudenTravel с экрана приложений. Ключ <code>-r</code> позволяет обновить совместимую сборку с сохранением данных. После тестирования отключите отладку по USB, если она больше не нужна.</p>
+<p><b>Вариант без компьютера для тестировщика.</b> Передайте APK через доверенный канал. На телефоне откройте файл, при необходимости разрешите этой программе установку из данного источника, затем отзовите разрешение. Для диагностики удобнее использовать USB.</p>
+<h2 id="test">05 &nbsp; Проверьте мобильную версию</h2>
+<p>Пройдите список на настоящем телефоне. По возможности повторите на более слабом устройстве и экране с другим соотношением сторон. Галочки действуют до перезагрузки страницы. Для сохранения отчёта распечатайте страницу в PDF.</p>
+<label><input type="checkbox"> <span>Первый запуск. Проверьте загрузку меню, начало новой игры, переход между локациями и возврат в меню. Повторите запуск без сети.</span></label>
+<label><input type="checkbox"> <span>Джойстик. Одним пальцем двигайте персонажа, вторым нажимайте действие. Уведите первый палец за границу джойстика и отпустите. Персонаж должен остановиться. Обработку касаний ищите в joystick.gd.</span></label>
+<label><input type="checkbox"> <span>Карта и бой. В global_map.gd и battle_arena.gd есть обработчики мыши и касаний. Проверьте, что одно касание даёт ровно одно действие. Если оно удваивается, проверьте эмуляцию мыши и обработку одного события сразу в двух местах.</span></label>
+<label><input type="checkbox"> <span>Шестой уровень. Удерживайте экранные кнопки вверх и вниз по очереди, затем отпускайте. Проверьте прохождение без клавиатуры. Логика находится в level_6.gd.</span></label>
+<label><input type="checkbox"> <span>Экран. Проверьте диалоги, инвентарь и кнопки у краёв на экранах 16∶9 и 20∶9. В проекте включён canvas_items. При обрезании проверьте привязки Control, контейнеры и безопасную область вокруг выреза камеры.</span></label>
+<label><input type="checkbox"> <span>Сворачивание. Удерживая джойстик, сверните игру, заблокируйте телефон и вернитесь. Движение должно сброситься. Проверьте звук и поведение системной кнопки «Назад» в меню и во время игры.</span></label>
+<label><input type="checkbox"> <span>Сохранения. Запишите прогресс в два слота, поменяйте настройки, полностью закройте игру и откройте снова. Проверьте оба слота после установки обновления поверх старой версии. GameState.gd и game_settings.gd используют user://.</span></label>
+<label><input type="checkbox"> <span>Выбор файлов. Откройте системный диалог, отмените выбор и проверьте возврат в игру. Для проверки импорта используйте собственный аудиофайл до 64 МиБ. Если импорт не работает, проверьте обработку content:// в music_player.gd. Не запрашивайте полный доступ к хранилищу для выбора одного файла.</span></label>
+<label><input type="checkbox"> <span>Производительность. Поиграйте 15–20 минут, несколько раз смените локацию и запустите бой. Отметьте нагрев, задержки ввода и падения частоты кадров. Для поиска причины запустите проект на устройстве из редактора и откройте Debugger → Profiler.</span></label>
+<h2 id="fix">06 &nbsp; Найдите причину сбоя</h2>
+<table><tr><th>Что произошло</th><th>Что проверить</th></tr>
+<tr><td>Экспорт недоступен</td><td>Прочитайте сообщения внизу окна Export. Сверьте версию шаблонов, пути к JDK и SDK и наличие Build-Tools.</td></tr>
+<tr><td>Устройство отсутствует или unauthorized</td><td>Проверьте кабель, режим передачи данных и запрос на экране телефона. В Windows может потребоваться USB-драйвер производителя.</td></tr>
+<tr><td>NO_MATCHING_ABIS</td><td>Сравните результат команды abilist с выбранными архитектурами. Включите нужную и пересоберите APK.</td></tr>
+<tr><td>UPDATE_INCOMPATIBLE</td><td>Частая причина — другая подпись. Для обновления нужен прежний ключ. Для теста можно создать отдельный профиль с идентификатором, оканчивающимся на .debug. У него будут собственные данные.</td></tr>
+<tr><td>VERSION_DOWNGRADE</td><td>Проверьте Version Code. Соберите обновление с кодом выше установленного.</td></tr>
+<tr><td>Чёрный экран или вылет</td><td>Снимите журнал. При ошибках загрузки сравните регистр букв в путях res:// с именами файлов. Для внешних файлов данных, загружаемых вручную, проверьте фильтр включения в экспорт.</td></tr></table>
+<p>Перед воспроизведением ошибки запустите запись журнала. После сбоя нажмите Ctrl+C и выполните вторую команду.</p>
+<pre>&amp; $adb logcat -T 1 -v time &gt; "$HOME\Games\android-log.txt"
+Select-String -Path "$HOME\Games\android-log.txt" -Pattern 'godot|AndroidRuntime|FATAL EXCEPTION|SCRIPT ERROR' -Context 3,8</pre>
+<p>В отчёт включите модель телефона, версию Android, номер сборки, шаги, ожидаемый и фактический результат. Приложите только относящийся к сбою фрагмент журнала, убрав личные данные.</p>
+<aside><b>Не удаляйте установленную игру ради исправления ошибки подписи без копии прогресса.</b> При удалении приложения локальные сохранения могут пропасть. Для проверки чистой установки используйте отдельное устройство или отдельный идентификатор.</aside>
+<h2 id="release">07 &nbsp; Подготовьте выпуск</h2>
+<p>Для прямой установки нужен подписанный APK. Для публикации новой игры через Google Play подготовьте AAB. Файл AAB нельзя установить командой adb install. Его удобно проверять через внутреннее тестирование Google Play.</p>
+<ol><li>Уточните у команды, выходила ли игра раньше. Для обновления сохраните идентификатор приложения и используйте принятый командой ключ подписи или ключ загрузки Play. Если ключ уже есть, пропустите его создание.</li>
+<li>Для первого выпуска без существующего ключа создайте хранилище вне репозитория. Команда ниже рассчитана на JDK с доступным в PowerShell keytool. Если команда не найдена, запустите <code>keytool.exe</code> из папки bin вашего JDK по полному пути.</li></ol>
+<pre>New-Item -ItemType Directory -Force "$HOME\AndroidKeys"
+keytool -genkeypair -v -keystore "$HOME\AndroidKeys\StudenTravel-release.jks" -storetype JKS -alias studentravel -keyalg RSA -keysize 2048 -validity 10000</pre>
+<p>Введите пароль по запросу. Для ключа используйте тот же пароль, что и для хранилища. Сохраните резервную копию ключа и пароля в защищённом месте команды. Не добавляйте их в Git и не пересылайте вместе со сборкой.</p>
+<ol start="3"><li>В профиле Android заполните <b>Keystore → Release</b> путём к файлу, <b>Release User</b> — псевдонимом ключа, <b>Release Password</b> — паролем. В примере псевдоним <code>studentravel</code>.</li>
+<li>Задайте <b>Version Name</b> для игроков и <b>Version Code</b> для обновлений. В текущей копии код равен 1, имя пустое. Выберите код выше всех предыдущих выпусков. Имя APK само по себе версию не меняет.</li>
+<li>Для APK оставьте обычный экспорт. Для AAB установите <b>Project → Install Android Build Template</b>, в профиле включите <b>Gradle Build → Use Gradle Build</b> и выберите формат <b>AAB</b>. Для первой сборки Gradle понадобится доступ к зависимостям. Папка android/ в этом репозитории исключена из Git, поэтому на новом компьютере шаблон нужно установить заново.</li>
+<li>Нажмите <b>Export Project</b>, снимите <b>Export With Debug</b> и сохраните файл. Проверьте именно релизную сборку. Для APK с именем из примера проверьте подпись командой ниже.</li></ol>
+<pre>&amp; "$sdk\build-tools\35.0.1\apksigner.bat" verify --verbose --print-certs "$HOME\Games\StudenTravel-release.apk"</pre>
+<p>Сверьте отпечаток сертификата с ожидаемым. Для Google Play проверьте требования к целевому API и замечания Play Console. Загрузите AAB во внутренний тест, установите игру из него и повторите проверку сохранений, управления и запуска без сети.</p>
+<h3>Что передать тестировщикам</h3>
+<p>Приложите APK или ссылку на внутренний тест, номер версии, список поддерживаемых архитектур и короткое описание изменений. Укажите, можно ли обновить предыдущую сборку с сохранением прогресса. Пример отчёта об ошибке приведён ниже.</p>
+<pre>Телефон и Android …
+Версия игры и Version Code …
+Установка с нуля или обновление …
+Действия перед ошибкой …
+Ожидалось …
+Получилось …
+Повторяется … раз из …</pre>
+<h3>Официальные руководства</h3>
+<p><a href="https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html">Экспорт Android в Godot 4.7</a> · <a href="https://docs.godotengine.org/en/4.7/tutorials/export/android_gradle_build.html">Сборка Gradle</a> · <a href="https://developer.android.com/tools/adb">ADB</a> · <a href="https://developer.android.com/studio/publish/app-signing">Подпись приложения</a> · <a href="https://developer.android.com/google/play/requirements/target-sdk">Требования Google Play</a></p>
+</html>

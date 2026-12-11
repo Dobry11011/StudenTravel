@@ -56,7 +56,7 @@ func _next_beat() -> void:
 		move = pattern[beat]
 		beat += 1
 		if encore:
-			var lead := "Танцуете с Исаевым" if GameState.dance_matched else "Енот повторяет твою версию"
+			var lead := "Енот повторяет твою версию" if _dance_with_raccoon() else "Танцуете с Исаевым"
 			prompt.text = "%s · %d/3 · %s" % [lead, beat, MOVES[move]]
 		else:
 			prompt.text = "Запоминай · %d/3 · %s" % [beat, MOVES[move]]
@@ -92,9 +92,14 @@ func _step(index: int) -> void:
 		for button in buttons.get_children():
 			button.disabled = true
 		if GameState.dance_matched:
-			prompt.text += "\n«Один в один! В общаге станцуем дуэтом»."
+			prompt.text += "\nИсаев: «Один в один! Ещё раз?»"
+		elif _dance_with_raccoon():
+			prompt.text += "\nЕнот повторяет твой шаг. Исаев: «Так даже лучше!»"
 		else:
-			prompt.text += "\nЕнот повторяет твой шаг. «Оставляем! На бис в общаге»."
+			prompt.text += "\nИсаев: «У тебя своя версия! Попробуем ещё раз?»"
+
+func _dance_with_raccoon() -> bool:
+	return GameState.has_raccoon_companion() and not GameState.dance_matched
 
 func _draw_floor() -> void:
 	var rect := Rect2(Vector2.ZERO, floor_space.size)
@@ -104,8 +109,9 @@ func _draw_floor() -> void:
 	floor_space.draw_line(Vector2(0, 116), Vector2(rect.size.x, 116), Color("#e8bb71"), 2)
 	_pose(STUDENTS, Rect2(0,0,40,64), middle - 85, demonstrating or encore, false)
 	_pose(HERO, Rect2(Vector2.ZERO, HERO.get_size()), middle + 10, not demonstrating or encore, false)
-	if encore and not GameState.dance_matched:
-		_pose(GameState.raccoon_texture("walk"), Rect2(0,408,144,136), middle + 105, true, true)
+	if encore and _dance_with_raccoon():
+		var pet := GameState.raccoon_portrait_texture()
+		_pose(pet, Rect2(Vector2.ZERO, pet.get_size()), middle + 105, true, true)
 
 func _pose(texture: Texture2D, region: Rect2, x: float, dancing: bool, small: bool) -> void:
 	var height := 53.0 if small else 97.0

@@ -6,9 +6,6 @@
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_unit"]
 size = Vector2(46, 46)
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_button"]
-size = Vector2(46, 46)
-
 [node name="BattleUnit" type="Area2D" unique_id=1817837305]
 z_index = 10
 script = ExtResource("1_unit")
@@ -60,7 +57,3 @@ horizontal_alignment = 1
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=462287506]
 shape = SubResource("RectangleShape2D_unit")
-
-[node name="TouchScreenButton" type="TouchScreenButton" parent="." unique_id=1674628123]
-shape = SubResource("RectangleShape2D_button")
-passby_press = true

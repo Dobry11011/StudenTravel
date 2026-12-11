@@ -1,0 +1,137 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StudenTravel · Перенос игры на ОС Аврора</title>
+<style>
+body{max-width:850px;margin:auto;padding:4vw;font:17px/1.6 system-ui;color:#172d40}h1,h2,h3{line-height:1.18}h1{font-size:clamp(32px,5vw,54px);margin:.4em 0}h2{margin-top:2em;border-top:2px solid #16857a;padding-top:18px}a,b,strong,header{color:#006960}header{font-weight:bold;letter-spacing:.08em}aside,nav{padding:16px;background:#e9f6f2;border-radius:10px}pre{background:#122b40;color:#f1fbff;padding:16px;overflow:auto;border-radius:9px;font-size:14px}code{font-size:.92em;overflow-wrap:anywhere}li{margin-bottom:8px}td,th{vertical-align:top;text-align:left;padding:10px;border-bottom:1px solid #ccdada}table{border-collapse:collapse;width:100%}nav a{display:inline-block;margin-right:14px}@media print{pre{white-space:pre-wrap;overflow-wrap:anywhere;color:black;background:white;border:1px solid #ccc}pre,tr,aside{break-inside:avoid}h2,h3{break-after:avoid}body{font-size:11pt}nav{display:none}}
+</style>
+<header>STUDENTRAVEL / GODOT 4.7 / АВРОРА 5.2</header>
+<h1>Как перенести игру на ОС Аврора</h1>
+<p>От папки с <code>project.godot</code> до подписанного RPM на телефоне. Инструкция рассчитана на команду, которая впервые работает с Авророй. Для другой игры на GDScript замените имена, путь к иконке и сценарии проверки.</p>
+<nav><a href="#start">Подготовка</a><a href="#sdk">SDK</a><a href="#game">Игра</a><a href="#build">Сборка</a><a href="#phone">Телефон</a><a href="#errors">Ошибки</a></nav>
+<h2 id="start">1. Разберитесь, что предстоит собрать</h2>
+<p>Понадобятся исходники игры. Из готового APK этот процесс RPM не делает. Godot собирает сцены, скрипты и ресурсы в архив <b>PCK</b>. Для запуска нужен ещё и движок, собранный под Аврору и процессор устройства. В <b>RPM</b> попадут движок, данные игры, значки и файл запуска. Перед установкой пакет подписывают.</p>
+<table><tr><th>Где запускаем</th><th>Что собираем</th></tr>
+<tr><td>Эмулятор SDK 5.2 на Linux x86_64</td><td>RPM x86_64. Здесь удобно отлаживать старт и переходы между сценами.</td></tr>
+<tr><td>Телефон с системой aarch64</td><td>Отдельный RPM aarch64. Здесь проверяем касания, графику, паузу и производительность.</td></tr>
+<tr><td>Устройство armv7hl</td><td>Нужен отдельный ARM32-шаблон и соответствующая упаковка. Команды aarch64 ниже для него не подходят.</td></tr></table>
+<p>Версию ОС посмотрите в настройках устройства. Архитектуру пакетов проверьте в терминале самого устройства командой <code>rpm --eval '%{_arch}'</code>. Если терминал недоступен, уточните архитектуру целевой системы у поставщика устройства.</p>
+<aside><b>Что уже есть в StudenTravel.</b> Проект указывает Godot 4.7. В <code>export_presets.cfg</code> профиль <code>Aurora Emulator (PCK)</code> создан для Linux x86_64 с метками <code>auroraos,mobile,aurora_emulator</code>. Он годится для отдельной проверки PCK. Готового установщика этот профиль не создаёт. Для RPM ниже используем отдельный профиль из стороннего набора скриптов.</aside>
+<h2 id="sdk">2. Подготовьте сборочную машину</h2>
+<p>Для воспроизводимости здесь выбран Linux x86_64 с Docker, KVM и Аврора SDK 5.2.1.200 с Build Tools. На исходном Windows-компьютере установлен SDK 5.2.1.200 MB2 в <code>C:&bsol;AuroraOS</code>. Игра может оставаться на Windows для разработки. Следующие блоки выполняйте в Bash на Linux. Одного Git Bash с Windows SDK для этих скриптов недостаточно.</p>
+<ol><li>Сделайте отдельную рабочую копию игры. Перенесите в неё и нужные незакоммиченные файлы. Обычный <code>git clone</code> их пропустит. Каталог кэша <code>.godot/</code> с Windows не переносите. Сохраните <code>.uid</code>, файлы импорта и исходные ресурсы.</li>
+<li>До переноса запустите игру в исходном редакторе. Пройдите главное меню, создайте сохранение и загрузите его. Запишите известные ошибки, чтобы затем отличить их от проблем Авроры.</li>
+<li>На Linux установите Docker Engine и запустите его. Убедитесь, что текущий пользователь может выполнить <code>docker info</code>. Для эмулятора включите аппаратную виртуализацию в BIOS/UEFI и проверьте доступ к KVM. В виртуальной машине потребуется вложенная виртуализация.</li>
+<li>Установите <a href="https://developer.auroraos.ru/doc/sdk/app_development/setup">Аврора SDK</a> с эмулятором, инструментами Build Tools и целевыми средами x86_64 и aarch64. В примерах SDK лежит в домашнем каталоге. При другом пути исправьте первую строку проверки.</li></ol>
+<p>Пример установки вспомогательных пакетов для Fedora, если Docker уже настроен.</p>
+<pre>sudo dnf install -y git curl unzip rpm rpm-build openssh-clients coreutils \
+  patchelf binutils ImageMagick python3</pre>
+<p>Проверьте окружение в обычном пользовательском терминале.</p>
+<pre>export AURORA_SDK_HOME="$HOME/AuroraOS"
+export PATH="$AURORA_SDK_HOME/bin:$PATH"
+sfdk --version
+test -x "$AURORA_SDK_HOME/tools/run" &amp;&amp; echo "Build Tools OK"
+docker info
+docker images --format '{{.Repository}}:{{.Tag}}' | grep '^aurora-build-tools'
+ls -l /dev/kvm
+sfdk emulator list
+sfdk device list</pre>
+<p>Должны появиться версия SDK, строка Build Tools OK, образ сборки и имя эмулятора. Если образа или <code>tools/run</code> нет, откройте SDKMaintenanceTool и проверьте компоненты Build Tools. Запустите эмулятор из IDE, дождитесь рабочего стола. Для проверки связи соберите и запустите на нём стандартный проект из шаблона IDE.</p>
+<h2 id="game">3. Подготовьте проект Godot</h2>
+<p>Для игры версии 4.7 выбран <a href="https://github.com/savegame/godot/releases/tag/4.7.2-auroraos1">форк Godot 4.7.2-auroraos1</a>. Не открывайте рабочую копию в Godot 3 ради старой инструкции с GLES2. У релиза 4.7.2 есть готовые ARM-шаблоны. Для эмулятора выбранный набор скриптов собирает шаблон x86_64 из исходников, поэтому первый запуск требует сети и времени.</p>
+<p>Перейдите в папку, где лежит <code>project.godot</code>. Ниже приведён пример пути. Выполняйте команды в одном терминале, чтобы сохранить переменные окружения.</p>
+<pre>cd "$HOME/projects/studen-travel"
+ls project.godot export_presets.cfg textures/studentravel_icon.png
+git status --short</pre>
+<p>Подключите <a href="https://github.com/infernogood/godot-to-aurora">godot-to-aurora</a>. Это сторонние скрипты. Ниже зафиксирована ревизия, по которой проверялись команды. Перед выполнением просмотрите скрипты. Для сборки не нужны права root.</p>
+<pre>git clone https://github.com/infernogood/godot-to-aurora.git godot-to-aurora
+git -C godot-to-aurora checkout --detach e9dc577fd05f81a06fc253e674c760d3b8b98171
+touch godot-to-aurora/.gdignore
+mkdir -p build/icons
+touch build/.gdignore
+export KIT="$PWD/godot-to-aurora/scripts"
+export ORG_NAME=org.studentravel
+export APP_NAME=studentravel
+export APP_TITLE=StudenTravel
+export APP_VERSION=0.9.99
+export APP_RELEASE=1</pre>
+<p>Файлы <code>.gdignore</code> исключат инструменты и результаты сборки из импорта Godot. Версия 0.9.99 взята из имени Android-сборки. Номер выпуска 1 выбран для примера. Если пакет уже выпускался, сначала сверьте его идентификатор и версию с предыдущим RPM.</p>
+<h3>Согласуйте имя пакета и каталог сохранений</h3>
+<p>Предложенный идентификатор нового пакета — <code>org.studentravel.studentravel</code>. У скриптов имя приложения в нижнем регистре. Сейчас в проекте каталог заканчивается на <code>StudenTravel</code>. Linux различает регистр. Для первой установки с выбранным идентификатором откройте <code>project.godot</code> при закрытом редакторе и приведите две строки внутри существующей секции <code>[application]</code> к виду</p>
+<pre>config/use_custom_user_dir.auroraos=true
+config/custom_user_dir_name.auroraos="org.studentravel/studentravel"</pre>
+<aside><b>Если у игроков уже есть сохранения, остановитесь перед переименованием.</b> Узнайте старые значения OrganizationName и ApplicationName из установленного .desktop и фактический путь <code>OS.get_user_data_dir()</code>. Сохраните совместимый идентификатор и путь либо подготовьте перенос данных в доступном приложению каталоге. Сначала проверьте обновление на тестовой копии. Удаление приложения может уничтожить данные.</aside>
+<h3>Проверьте настройки и ресурсы</h3>
+<ul><li>В <code>[rendering]</code> уже заданы <code>renderer/rendering_method="gl_compatibility"</code> и <code>textures/vram_compression/import_etc2_astc=true</code>. Оставьте их для первого запуска. Проверьте локальные переопределения рендера для мобильных платформ.</li>
+<li>Проверьте регистр каждого пути <code>res://</code>. Например, <code>Player.tscn</code> и <code>player.tscn</code> на Linux могут быть разными файлами. Для данных, которые читает FileAccess, проверьте фильтры включения в экспорт. Не добавляйте весь репозиторий в PCK.</li>
+<li>Проверьте <code>joystick.gd</code>, <code>global_map.gd</code> и <code>battle_arena.gd</code> на реальных касаниях. Эмуляция касания мышью не проверяет два пальца. Если один тап вызывает два действия, проверьте одновременную обработку событий мыши и касания.</li>
+<li>В другой игре заранее найдите плагины Android, C# и GDExtension. Для нативных расширений потребуются совместимые библиотеки каждой целевой архитектуры. Замените обязательные вызовы недоступных сервисов до первого запуска.</li></ul>
+<h3>Подготовьте четыре значка запуска</h3>
+<p>Используйте PNG из проекта. Следующая команда создаёт квадратные копии с прозрачными полями, сохраняя пропорции оригинала.</p>
+<pre>for n in 86 108 128 172; do
+  magick textures/studentravel_icon.png -resize "${n}x${n}" \
+    -background none -gravity center -extent "${n}x${n}" "build/icons/$n.png"
+done
+magick identify build/icons/*.png</pre>
+<h2 id="build">4. Соберите игру для эмулятора</h2>
+<p>Получите редактор и проверьте зависимости. Если проверка перечисляет отсутствующие компоненты, сначала устраните их и повторите проверку.</p>
+<pre>"$KIT/fetch_engine.sh"
+"$KIT/fetch_engine.sh" --check --print-paths
+"$KIT/build_x86_64_rpm.sh" --check</pre>
+<p>Сначала проверьте импорт и экспорт ресурсов отдельно. Так легче понять, где произошла ошибка.</p>
+<pre>"$KIT/build_x86_64_rpm.sh" --import --pck-only
+ls -lh build/*.pck
+git diff -- project.godot export_presets.cfg</pre>
+<p>Убедитесь, что появился свежий непустой PCK и в журнале нет ошибок разбора скриптов или загрузки ресурсов. Проверьте созданный профиль AuroraOS и сохранность профилей Android и iOS. В существующем меню дождь отключается по сочетанию <code>auroraos</code> и <code>x86_64</code>. Лимит 60 кадров и отключение VSync зависят от отдельной метки <code>aurora_emulator</code>. Если она нужна, задайте её только для эмулятора.</p>
+<p>Теперь соберите RPM. Уточните имя созданного файла и проверьте содержимое до установки.</p>
+<pre>"$KIT/build_x86_64_rpm.sh"
+ls -lh build/rpmbuild/RPMS/x86_64/
+EMU_RPM="build/rpmbuild/RPMS/x86_64/$ORG_NAME.$APP_NAME-$APP_VERSION-$APP_RELEASE.x86_64.rpm"
+rpm -qp "$EMU_RPM"
+rpm -qpl "$EMU_RPM"</pre>
+<p>Если фактическое имя отличается, подставьте его в <code>EMU_RPM</code>. В списке файлов найдите исполняемый файл игры, .desktop, данные игры и значки. Внутри пакета не должно быть ключей, исходников сборочных инструментов или посторонних файлов.</p>
+<h2>5. Подпишите и установите тестовый RPM</h2>
+<p>Откройте эмулятор и скопируйте точное имя из <code>sfdk device list</code>. Оно зависит от языка SDK. Команда <code>read</code> ждёт, пока вы вставите имя и нажмёте Enter.</p>
+<pre>sfdk device list
+read -r -p "Имя эмулятора: " EMU
+"$KIT/deploy_emulator.sh" --rpm "$EMU_RPM" --device "$EMU" --check</pre>
+<p>Проверьте выбранное устройство и пути к ключам. Скрипт по умолчанию ищет тестовую пару <code>regular_key.pem</code> и <code>regular_cert.pem</code> в <code>package-signing</code> внутри SDK. Для другой пары укажите переменные <code>AURORA_SIGN_KEY</code> и <code>AURORA_SIGN_CERT</code> с абсолютными путями. Храните ключи вне игры и репозитория. Для распространения согласуйте подпись с площадкой.</p>
+<pre>"$KIT/deploy_emulator.sh" --rpm "$EMU_RPM" --device "$EMU" --logs</pre>
+<p>Подтвердите установку на экране, если система попросит. Откройте игру по значку, если она не запустилась автоматически. Дождитесь меню и начните новую игру. Для завершения просмотра журнала нажмите Ctrl+C. Проверьте установленную версию отдельно.</p>
+<pre>sfdk -c device="$EMU" device exec rpm -q "$ORG_NAME.$APP_NAME"</pre>
+<h2 id="phone">6. Соберите версию для телефона</h2>
+<ol><li>На тестовом устройстве включите режим разработчика и настройте соединение в IDE. Подключите устройство по USB или через доверенную сеть. Убедитесь, что оно доступно в <code>sfdk device list</code>.</li>
+<li>Проверьте, что целевая система — aarch64. Если вы открыли новый терминал, восстановите пути и переменные из шагов 2 и 3.</li>
+<li>Соберите отдельный пакет. Проверьте имя телефона перед установкой.</li></ol>
+<pre>"$KIT/build_aarch64_rpm.sh"
+ls -lh build/rpmbuild/RPMS/aarch64/
+ARM_RPM="build/rpmbuild/RPMS/aarch64/$ORG_NAME.$APP_NAME-$APP_VERSION-$APP_RELEASE.aarch64.rpm"
+rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' "$ARM_RPM"
+sfdk device list
+read -r -p "Имя телефона: " PHONE
+"$KIT/deploy_emulator.sh" --rpm "$ARM_RPM" --device "$PHONE" --check</pre>
+<p>Если видите правильный телефон и архитектуру aarch64, выполните установку. Несмотря на название, этот скрипт поддерживает и физическое устройство.</p>
+<pre>"$KIT/deploy_emulator.sh" --rpm "$ARM_RPM" --device "$PHONE" --logs</pre>
+<p>Если доставка через SDK недоступна, подпишите пакет отдельно командой <code>"$KIT/deploy_emulator.sh" --rpm "$ARM_RPM" --sign-only</code>. Передайте подписанный файл по MTP и откройте его в файловом менеджере, если политика устройства разрешает локальную установку.</p>
+<h2>7. Проведите приёмочную проверку</h2>
+<table><tr><th>Действие</th><th>Что должно получиться</th></tr>
+<tr><td>Запустите игру с рабочего стола и зайдите в меню выбора слота.</td><td>Шрифт отображает кириллицу, экран занимает доступную область, кнопки не обрезаны. На телефоне проверьте эффект дождя отдельно.</td></tr>
+<tr><td>Зажмите джойстик и вторым пальцем нажмите действие. Отпустите пальцы в обратном порядке.</td><td>Оба действия срабатывают, игрок останавливается. Один тап по карте даёт один переход.</td></tr>
+<tr><td>Создайте два сохранения с разным прогрессом. Измените настройки, закройте процесс и запустите игру заново.</td><td>Слоты не смешались, настройки сохранились. Проверьте <code>user://savegame_slot_%d.json</code> и <code>user://settings.cfg</code>. Для старой версии проверьте загрузку <code>user://savegame.json</code>.</td></tr>
+<tr><td>Сверните игру во время движения, заблокируйте экран, затем вернитесь.</td><td>Управление не залипает, звук и игровая пауза восстанавливаются ожидаемым образом. Повторите несколько раз.</td></tr>
+<tr><td>Соберите обновление с <code>export APP_RELEASE=2</code>. Заново задайте путь ARM_RPM и установите поверх выпуска 1 с тем же ID и подписью.</td><td>Установлена версия 0.9.99-2, оба слота загружаются. Прежнюю версию перед тестом не удаляйте.</td></tr></table>
+<h2 id="errors">8. Найдите причину сбоя</h2>
+<p>Для телефона используйте команды ниже. Для эмулятора замените <code>$PHONE</code> на <code>$EMU</code>. Сначала воспроизведите сбой, затем снимите журнал.</p>
+<pre>sfdk -c device="$PHONE" device exec journalctl -n 200 --no-pager
+sfdk -c device="$PHONE" device exec journalctl -f -t "$ORG_NAME.$APP_NAME"</pre>
+<table><tr><th>Симптом</th><th>Первые проверки</th></tr>
+<tr><td>В редакторе нет AuroraOS</td><td>Сверьте путь к исполняемому файлу с выводом fetch_engine.sh. Обычный редактор Godot не содержит экспортёра этого форка.</td></tr>
+<tr><td>Не найдена команда engine или tools/run</td><td>Проверьте <code>command -v sfdk</code>, корень SDK и компоненты MB2/Build Tools. Не смешивайте команды разных сборочных окружений.</td></tr>
+<tr><td>Ошибка импорта или пустая сцена</td><td>Найдите первую ошибку в журнале. Проверьте регистр, файлы .uid, автозагрузки и экспортируемые данные. Повторите этап <code>--import --pck-only</code>.</td></tr>
+<tr><td>RPM отвергнут</td><td>Сравните архитектуру, подпись и номер выпуска. Проверьте сообщения APM в общем журнале. Сверьте идентификаторы .desktop и Sailjail. Не отключайте изоляцию.</td></tr>
+<tr><td>Чёрный экран</td><td>Ищите в журнале ошибки EGL, GLES, Wayland и загрузки главной сцены. Проверьте простую сцену с Label в отдельной копии. Если она работает, возвращайте эффекты по одному.</td></tr>
+<tr><td>После запуска нет прогресса</td><td>Временно выведите <code>print(OS.get_user_data_dir())</code> в начале _ready(). Сравните путь до и после обновления, регистр и ошибки FileAccess. Не перезаписывайте старый слот при диагностике.</td></tr></table>
+<h2>9. Передайте сборку тестировщикам</h2>
+<p>Приложите подписанный RPM нужной архитектуры, контрольную сумму, версию ОС и SDK, модель устройства, версию движка, ревизию игры и список пройденных проверок. Для каждого сбоя укажите шаги, ожидаемый и фактический результат, приложите очищенный от личных данных фрагмент журнала.</p>
+<pre>sha256sum "$ARM_RPM" &gt; "$ARM_RPM.sha256"</pre>
+<p>Перед публикацией отдельно проверьте требования площадки, разрешения, права на распространение ресурсов и валидацию RPM. Установка тестовой сборки на одно устройство не подтверждает готовность к публикации.</p>
+<h3>Документация и границы проверки</h3>
+<p><a href="https://developer.auroraos.ru/doc/software_development/guides/port_apps/godot_export">Официальный экспорт Godot</a> описывает графический экспортёр, значки, Sailjail и подпись. Для команд сборки использованы <a href="https://github.com/infernogood/godot-to-aurora/tree/e9dc577fd05f81a06fc253e674c760d3b8b98171">скрипты выбранной ревизии</a> и <a href="https://github.com/savegame/godot/releases/tag/4.7.2-auroraos1">релиз движка</a>. Настройки сверены с исходниками StudenTravel. Сборка RPM и запуск на устройстве в рамках подготовки этой инструкции не выполнялись.</p></html>

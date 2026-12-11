@@ -88,12 +88,16 @@ shape = SubResource("RectangleShape2D_ic8x2")
 
 
 [node name="Player" parent="." unique_id=502446375 instance=ExtResource("2_6fr42")]
-position = Vector2(591, 612)
+position = Vector2(591, 542)
 scale = Vector2(0.9, 0.67499995)
 
 [node name="Rehearsal" parent="." instance=ExtResource("quest_spot")]
 position = Vector2(487, 449)
-role = "garden"
+role = "isaev"
+
+[node name="Freshman" parent="." instance=ExtResource("quest_spot")]
+position = Vector2(561, 458)
+role = "freshman"
 
 [node name="PressKiosk" type="Area2D" parent="."]
 position = Vector2(117, 247)

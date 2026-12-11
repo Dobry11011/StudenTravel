@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://dialogues/corridor_group.gd" id="group"]
+[ext_resource type="Script" path="res://npc_blink.gd" id="blink"]
+[ext_resource type="Texture2D" path="res://textures/campus_npcs.png" id="people"]
+
+[sub_resource type="RectangleShape2D" id="Talk"]
+size = Vector2(112, 78)
+
+[sub_resource type="RectangleShape2D" id="Feet"]
+size = Vector2(64, 11)
+
+[node name="CorridorGroup" type="Area2D"]
+collision_layer = 0
+script = ExtResource("group")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("Talk")
+
+[node name="Body" type="StaticBody2D" parent="."]
+
+[node name="Feet" type="CollisionShape2D" parent="Body"]
+shape = SubResource("Feet")
+
+[node name="Left" type="Sprite2D" parent="." groups=["walking_npcs"]]
+self_modulate = Color(1.55, 1.48, 1.4, 1)
+position = Vector2(-20, -26)
+scale = Vector2(0.9, 0.9)
+texture = ExtResource("people")
+texture_filter = 1
+hframes = 6
+flip_h = true
+
+[node name="Blink" type="Node2D" parent="Left"]
+script = ExtResource("blink")
+
+[node name="Right" type="Sprite2D" parent="." groups=["walking_npcs"]]
+self_modulate = Color(1.55, 1.48, 1.4, 1)
+position = Vector2(20, -26)
+scale = Vector2(0.9, 0.9)
+texture = ExtResource("people")
+texture_filter = 1
+hframes = 6
+
+[node name="Blink" type="Node2D" parent="Right"]
+script = ExtResource("blink")
+
+[node name="Bubble" type="Label" parent="."]
+visible = false
+z_index = 3
+offset_left = -100.0
+offset_top = -79.0
+offset_right = 100.0
+offset_bottom = -58.0
+theme_override_font_sizes/font_size = 11
+theme_override_constants/outline_size = 4
+theme_override_colors/font_outline_color = Color(0.04, 0.04, 0.09, 1)
+horizontal_alignment = 1
+mouse_filter = 2

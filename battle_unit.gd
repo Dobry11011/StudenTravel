@@ -51,7 +51,6 @@ var damage_tween: Tween
 
 func _ready() -> void:
 	sprite.flip_h = team == "enemy"
-	$TouchScreenButton.hide()
 	input_pickable = false
 	$CollisionShape2D.disabled = true
 	stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -94,7 +93,10 @@ func set_pose(pose: Pose) -> void:
 func use_raccoon_appearance() -> void:
 	sprite.self_modulate = GameState.raccoon_tint()
 	sprite.texture = GameState.raccoon_texture("combat")
-	sprite.scale = Vector2(0.24, 0.42)
+	var fit := GameState.raccoon_size_factor(4)
+	sprite.scale = Vector2(0.24, 0.42) * fit
+	# Align paws to the same baseline relative to the centre of a 181 px cell.
+	sprite.offset.y = 0.0 if fit == 1.0 else 63.5 / fit - 83.5
 	rest_pose()
 
 func show_hero_equipment() -> void:
