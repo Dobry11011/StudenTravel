@@ -120,10 +120,8 @@ func _show_music_choice() -> void:
 	chooser.show()
 	_add_title("Какую музыку включить?")
 	var soundtrack := Button.new()
-	var available := MusicPlayer.soundtrack_tracks()
 	soundtrack.text = "Музыка игры"
-	if not MusicPlayer.pending_downloads(available).is_empty():
-		soundtrack.text = "Скачать музыку игры"
+	soundtrack.pressed.connect(_open_music_library.bind(true))
 	soundtrack.custom_minimum_size.y = 56
 	chooser_content.add_child(soundtrack)
 
@@ -142,20 +140,18 @@ func _show_music_choice() -> void:
 	)
 	chooser_content.add_child(silent)
 
-	var status := Label.new()
-	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status.text = "Доступно треков: %d" % available.size()
-	if available.size() == 1:
-		status.text = "В игре доступна «ДИНАСТИЯ»"
-	chooser_content.add_child(status)
+	var download := Button.new()
+	download.text = "Скачать треки игры"
+	download.custom_minimum_size.y = 52
+	download.pressed.connect(_open_music_library.bind(true, true))
+	chooser_content.add_child(download)
 
 	var help := Label.new()
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.add_theme_font_override("font", ThemeDB.fallback_font)
 	help.add_theme_font_size_override("font_size", 23)
-	help.add_theme_constant_override("line_spacing", 6)
-	help.text = "Выключить музыку в игре\nМеню → Плейлисты → Без музыки\n\nИзменить общую громкость\nНастройки → Громкость звука"
+	help.add_theme_constant_override("line_spacing", 4)
+	help.text = "Выключить музыку в игре\nМеню → Плейлисты → Без музыки\nИзменить общую громкость\nНастройки → Громкость звука"
 	chooser_content.add_child(help)
 
 	var settings := Button.new()
@@ -163,8 +159,6 @@ func _show_music_choice() -> void:
 	settings.custom_minimum_size.y = 52
 	settings.pressed.connect(_on_settings_pressed)
 	chooser_content.add_child(settings)
-	var buttons: Array[Button] = [soundtrack, personal, silent, settings]
-	soundtrack.pressed.connect(_open_soundtrack.bind(status, buttons))
 	soundtrack.grab_focus()
 
 
@@ -178,34 +172,14 @@ func _finish_music_choice() -> void:
 	$Start.grab_focus()
 
 
-func _open_music_library(soundtrack: bool) -> void:
+func _open_music_library(soundtrack: bool, download := false) -> void:
 	var library := MUSIC_LIBRARY_DIALOG.new()
 	library.show_soundtrack = soundtrack
 	library.playback_started.connect(_finish_music_choice, CONNECT_ONE_SHOT)
 	add_child(library)
-	library.popup_centered_clamped(Vector2i(860, 480))
-
-
-func _open_soundtrack(status: Label, buttons: Array[Button]) -> void:
-	if MusicPlayer.soundtrack_downloads.is_empty():
-		_open_music_library(true)
-		return
-	for button in buttons:
-		button.disabled = true
-	var update_status := func(completed: int, total: int) -> void:
-		status.text = "Скачивание музыки… %d из %d" % [completed, total]
-	MusicPlayer.soundtrack_download_progress.connect(update_status)
-	var result := await MusicPlayer.download_soundtrack()
-	MusicPlayer.soundtrack_download_progress.disconnect(update_status)
-	for button in buttons:
-		button.disabled = false
-	var available := MusicPlayer.soundtrack_tracks()
-	status.text = "Доступно треков: %d" % available.size()
-	if result == OK:
-		buttons[0].text = "Музыка игры"
-	else:
-		status.text = "Часть треков не загрузилась. " + status.text
-	_open_music_library(true)
+	library.popup_centered(MUSIC_LIBRARY_DIALOG.LIBRARY_SIZE)
+	if download:
+		library.download_soundtrack.call_deferred()
 
 func _clear_content() -> void:
 	for child in chooser_content.get_children():

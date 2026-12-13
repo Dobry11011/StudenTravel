@@ -2,6 +2,9 @@ extends AcceptDialog
 
 signal playback_started
 
+const LIBRARY_SIZE := Vector2i(900, 480)
+const MUSIC_ARCHIVE := preload("res://music_archive.gd")
+
 var show_soundtrack := false
 var soundtrack_playlist := ""
 
@@ -10,10 +13,13 @@ var _tracks := ItemList.new()
 var _status := Label.new()
 var _play_button := Button.new()
 var _picker: FileDialog
+var _buttons := HBoxContainer.new()
+var _importing := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	min_size = LIBRARY_SIZE
 	title = "Музыка игры" if show_soundtrack else "Моя музыка"
 	if not soundtrack_playlist.is_empty():
 		title = soundtrack_playlist
@@ -26,32 +32,71 @@ func _ready() -> void:
 	add_child(content)
 	_tracks.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tracks.custom_minimum_size.y = 96
+	_tracks.add_theme_font_override("font", ThemeDB.fallback_font)
+	_tracks.add_theme_font_size_override("font_size", 21)
+	_tracks.add_theme_constant_override("v_separation", 14)
 	_tracks.item_activated.connect(_play_track)
 	content.add_child(_tracks)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.custom_minimum_size.x = 700
+	_status.add_theme_font_override("font", ThemeDB.fallback_font)
+	_status.add_theme_font_size_override("font_size", 20)
 	content.add_child(_status)
 
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 10)
-	content.add_child(buttons)
-	if not show_soundtrack:
-		var add_files := Button.new()
-		add_files.text = "Добавить файлы"
-		add_files.pressed.connect(_open_picker)
-		buttons.add_child(add_files)
-		var add_link := Button.new()
-		add_link.text = "Добавить по ссылке"
-		add_link.pressed.connect(_open_link_dialog)
-		buttons.add_child(add_link)
+	_buttons.add_theme_constant_override("separation", 10)
+	_buttons.custom_minimum_size.y = 48
+	content.add_child(_buttons)
+	if show_soundtrack and soundtrack_playlist.is_empty():
+		_add_button("Скачать треки игры", download_soundtrack)
+		_add_button("Выбрать файлы", _open_picker)
+	elif not show_soundtrack:
+		_add_button("Добавить файлы", _open_picker)
+		_add_button("Добавить по ссылке", _open_link_dialog)
 	_play_button.text = "Включить"
 	_play_button.pressed.connect(_play_selected)
-	buttons.add_child(_play_button)
+	_buttons.add_child(_play_button)
 	_refresh_tracks()
-	if _files.is_empty():
-		if show_soundtrack:
-			_status.text = "Треки этого плейлиста пока недоступны на устройстве."
-		else:
-			_status.text = "Выберите файлы MP3, OGG Vorbis или WAV с устройства."
+	if show_soundtrack and soundtrack_playlist.is_empty():
+		_status.text = "Для загрузки выберите StudenTravel-Music.zip или файлы треков игры."
+	elif not show_soundtrack:
+		_status.text = "Добавьте MP3, OGG Vorbis, WAV или ZIP с музыкой."
+
+
+func _add_button(caption: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.pressed.connect(action)
+	_buttons.add_child(button)
+
+
+func _set_importing(active: bool) -> void:
+	_importing = active
+	for button in _buttons.get_children():
+		button.disabled = active
+	if not active:
+		_refresh_tracks()
+
+
+func download_soundtrack() -> void:
+	if _importing:
+		return
+	var archive := MusicPlayer.find_soundtrack_archive()
+	if not archive.is_empty():
+		await _import_tracks(PackedStringArray([archive]))
+		return
+	if MusicPlayer.pending_downloads(MusicPlayer.soundtrack_tracks()).is_empty():
+		_open_picker()
+		return
+	_set_importing(true)
+	MusicPlayer.soundtrack_download_progress.connect(_show_progress)
+	var result := await MusicPlayer.download_soundtrack()
+	MusicPlayer.soundtrack_download_progress.disconnect(_show_progress)
+	_set_importing(false)
+	_status.text = "Загрузка завершена." if result == OK else "Часть треков не загрузилась. Попробуйте ещё раз."
+
+
+func _show_progress(completed: int, total: int) -> void:
+	_status.text = "Загрузка… %d из %d" % [completed, total]
 
 
 func _refresh_tracks() -> void:
@@ -85,34 +130,74 @@ func _open_picker() -> void:
 		_picker.access = FileDialog.ACCESS_FILESYSTEM
 		_picker.file_mode = FileDialog.FILE_MODE_OPEN_FILES
 		_picker.mode_overrides_title = false
-		_picker.title = "Выберите аудиофайлы"
+		_picker.title = "Выберите архив или аудиофайлы"
 		_picker.use_native_dialog = true
-		for directory in [OS.SYSTEM_DIR_MUSIC, OS.SYSTEM_DIR_DOWNLOADS]:
+		_picker.min_size = Vector2i(820, 460)
+		var directories := [OS.SYSTEM_DIR_MUSIC, OS.SYSTEM_DIR_DOWNLOADS]
+		if show_soundtrack:
+			directories.reverse()
+		for directory in directories:
 			var path := OS.get_system_dir(directory)
 			if not path.is_empty() and DirAccess.dir_exists_absolute(path):
 				_picker.current_dir = path
 				break
+		_picker.add_filter("*.zip", "ZIP", "application/zip")
 		_picker.add_filter("*.mp3", "MP3", "audio/mpeg")
 		_picker.add_filter("*.ogg", "OGG Vorbis", "audio/ogg")
 		_picker.add_filter("*.wav", "WAV", "audio/wav")
 		_picker.files_selected.connect(_import_tracks)
 		add_child(_picker)
-	_picker.popup_centered_clamped(Vector2i(760, 500))
+	_picker.popup_centered(_picker.min_size)
 
 
 func _import_tracks(paths: PackedStringArray) -> void:
+	if _importing:
+		return
+	_set_importing(true)
+	var processed := 0
 	var failed := 0
-	for path in paths:
-		if MusicPlayer.import_personal_track(path) != OK:
+	for index in paths.size():
+		var path := paths[index]
+		var filename := MusicPlayer.source_filename(path)
+		_show_progress(index + 1, paths.size())
+		await get_tree().process_frame
+		if filename.get_extension().to_lower() != "zip":
+			var result := MusicPlayer.import_audio_file(path, filename, show_soundtrack)
+			if result in [OK, ERR_ALREADY_EXISTS]:
+				processed += 1
+			else:
+				failed += 1
+			continue
+		var archive := MUSIC_ARCHIVE.new()
+		if archive.open(path, MusicPlayer.MAX_TRACK_BYTES) != OK:
 			failed += 1
-	_refresh_tracks()
-	_status.text = ""
-	if failed > 0:
-		_status.text = "Не удалось добавить файлов: %d. Поддерживаются MP3, OGG Vorbis и WAV до 64 МБ." % failed
+			continue
+		var entries := archive.reader.get_files()
+		for position in entries.size():
+			var entry := entries[position]
+			if entry.get_extension().to_lower() not in MusicPlayer.AUDIO_EXTENSIONS or entry.get_file().begins_with("._"):
+				continue
+			_show_progress(position + 1, entries.size())
+			await get_tree().process_frame
+			var result := MusicPlayer.import_track_bytes(entry.get_file(), archive.reader.read_file(entry), show_soundtrack)
+			if result in [OK, ERR_ALREADY_EXISTS]:
+				processed += 1
+			else:
+				failed += 1
+		archive.reader.close()
+	_set_importing(false)
+	_status.text = "Треков в плейлисте: %d" % _files.size()
+	if processed == 0:
+		_status.text = "Проверьте файлы. Лимит на трек — 64 МБ, на ZIP с распакованной музыкой — 512 МБ."
+		if show_soundtrack:
+			_status.text = "Проверьте архив StudenTravel-Music.zip. Свои треки добавляйте в «Моя музыка»."
+	elif failed > 0:
+		_status.text += " Пропущено: %d" % failed
 
 
 func _open_link_dialog() -> void:
 	var dialog := ConfirmationDialog.new()
+	dialog.min_size = Vector2i(700, 240)
 	dialog.title = "Добавить музыку по ссылке"
 	dialog.ok_button_text = "Скачать"
 	dialog.cancel_button_text = "Отмена"
@@ -124,13 +209,14 @@ func _open_link_dialog() -> void:
 	address.placeholder_text = "https://…"
 	content.add_child(address)
 	var message := Label.new()
+	message.custom_minimum_size.x = 620
 	message.text = "Вставьте прямую HTTPS-ссылку на MP3, OGG Vorbis или WAV."
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(message)
 	dialog.confirmed.connect(_download_link.bind(dialog, address, message))
 	add_child(dialog)
 	dialog.register_text_enter(address)
-	dialog.popup_centered_clamped(Vector2i(610, 190))
+	dialog.popup_centered(dialog.min_size)
 	address.grab_focus()
 
 
@@ -166,7 +252,7 @@ func _play_selected() -> void:
 
 
 func _play_track(row: int) -> void:
-	if _tracks.is_item_disabled(row):
+	if _importing or _tracks.is_item_disabled(row):
 		return
 	var index: int = _tracks.get_item_metadata(row)
 	if MusicPlayer.play_music_files(_files, index):

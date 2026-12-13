@@ -98,13 +98,15 @@ var _coins: Array[Sprite2D] = []
 var _wheel: Sprite2D
 var _wheel_caught := false
 var _wheel_at := 18
-var _wheel_notice := Label.new()
+var _wheel_notice: Label
 var _collected := 0
 var _coin_label := Label.new()
 var _hint := Label.new()
 var _siren := AudioStreamPlayer.new()
 var _finale_started := false
 var _patrol_delay := -1.0
+var _dodge_touches: Dictionary[int, int] = {}
+var _pending_dodge := 0
 
 
 func _ready() -> void:
@@ -112,6 +114,19 @@ func _ready() -> void:
 	_resize_bridge()
 	$Player/CanvasLayer/Joystick.hide()
 	$Player/CanvasLayer/Joystick.set_process_input(false)
+	if OS.has_feature("aurora_phone"):
+		# Keep the lower button away from the screen edge. Handle each finger
+		# directly so the emulated mouse cannot press or release it again.
+		var arrows: VBoxContainer = $DodgeControls/Arrows
+		arrows.offset_left = 40
+		arrows.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		arrows.offset_bottom = -36
+		for button: Button in [up_button, down_button]:
+			button.custom_minimum_size = Vector2(112, 78)
+			button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			button.toggle_mode = true
+	else:
+		set_process_input(false)
 	player.set_physics_process(false)
 	player.velocity = Vector2.ZERO
 	_siren.stream = SIREN
@@ -127,12 +142,62 @@ func _resize_bridge() -> void:
 	bridge.region_rect = Rect2(0, 0, (start_x + ROUTE_LENGTH + view_size.x) / bridge.scale.x, bridge.texture.get_height())
 
 
+func _input(event: InputEvent) -> void:
+	if _game_over or _finished or event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if event is InputEventScreenTouch:
+		_handle_dodge(event.index, event.position, event.pressed, event.canceled)
+	elif event is InputEventScreenDrag and _dodge_touches.has(event.index):
+		_handle_dodge(event.index, event.position, true)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_handle_dodge(-1, event.position, event.pressed, event.canceled)
+
+
+func _handle_dodge(finger: int, pos: Vector2, pressed: bool, canceled := false) -> void:
+	if not pressed or canceled:
+		if not _dodge_touches.erase(finger):
+			return
+		if canceled:
+			_pending_dodge = 0
+	else:
+		var direction := 0
+		if down_button.get_global_rect().grow(6).has_point(pos):
+			direction = 1
+		elif up_button.get_global_rect().grow(6).has_point(pos):
+			direction = -1
+		if direction == 0 or direction == _dodge_touches.get(finger, 0):
+			return
+		_dodge_touches[finger] = direction
+	get_viewport().set_input_as_handled()
+	# The newest finger takes priority until it lifts.
+	var held: int = _dodge_touches.values().back() if not _dodge_touches.is_empty() else 0
+	# A quick tap can start and end between two physics ticks.
+	if held != 0:
+		_pending_dodge = held
+	up_button.set_pressed_no_signal(held < 0)
+	down_button.set_pressed_no_signal(held > 0)
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			if is_node_ready() and OS.has_feature("aurora_phone"):
+				_dodge_touches.clear()
+				_pending_dodge = 0
+				up_button.set_pressed_no_signal(false)
+				down_button.set_pressed_no_signal(false)
+
+
 func _physics_process(delta: float) -> void:
+	var tap := _pending_dodge
+	_pending_dodge = 0
 	if player.petting_pair.visible:
 		return
 	var vertical_input := Input.get_axis("ui_up", "ui_down")
 	if up_button.button_pressed or down_button.button_pressed:
 		vertical_input = float(down_button.button_pressed) - float(up_button.button_pressed)
+	elif tap != 0:
+		vertical_input = tap
 
 	var next_x := minf(player.position.x + PLAYER_SPEED * delta, start_x + ROUTE_LENGTH)
 	var min_y := bridge.position.y + DIVIDER_BOTTOM_PX * bridge.scale.y + DIVIDER_CLEARANCE - PLAYER_FEET_Y
@@ -321,6 +386,7 @@ func _build_hud() -> void:
 	_coin_label.text = "Монеты: 0"
 	hud.add_child(_with_shadow(_coin_label))
 	if GameState.errands.needed("wheel"):
+		_wheel_notice = Label.new()
 		_wheel_notice.position = Vector2(24, 108)
 		_wheel_notice.text = "Поймай колесо и дойди до финиша"
 		_wheel_notice.add_theme_color_override("font_color", Color("#ffd15f"))

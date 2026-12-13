@@ -216,6 +216,7 @@ var errands := Errands.new()
 var lab_stage := ""
 var dance_wins := 0
 var disco_unlocked := false
+var _paused_by_aurora := false
 var money := 0:
 	set(value):
 		if money != value:
@@ -485,6 +486,15 @@ func _notification(what: int) -> void:
 		save_game()
 		if what == NOTIFICATION_WM_CLOSE_REQUEST:
 			get_tree().quit()
+	# Aurora's Wayland backend sends focus events on application switches.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("aurora_phone"):
+		save_game()
+		if not get_tree().paused:
+			_paused_by_aurora = true
+			get_tree().paused = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and _paused_by_aurora:
+		_paused_by_aurora = false
+		get_tree().paused = false
 
 func has_raccoon_companion() -> bool:
 	return raccoon_joined

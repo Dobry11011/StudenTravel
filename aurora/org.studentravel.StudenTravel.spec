@@ -1,6 +1,6 @@
 Name: org.studentravel.StudenTravel
 Version: 1.0.0
-Release: 1
+Release: 4
 Summary: StudenTravel
 Group: Amusements/Games
 License: Proprietary

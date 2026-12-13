@@ -63,4 +63,4 @@ func _on_playlist_pressed(id: int, menu: PopupMenu) -> void:
 	if id > library_id + 1:
 		library.soundtrack_playlist = menu.get_item_metadata(menu.get_item_index(id))
 	add_child(library)
-	library.popup_centered_clamped.call_deferred(Vector2i(650, 400))
+	library.popup_centered.call_deferred(MUSIC_LIBRARY_DIALOG.LIBRARY_SIZE)

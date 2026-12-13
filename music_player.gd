@@ -9,6 +9,8 @@ const MAX_TRACK_BYTES := 64 * 1024 * 1024
 const CATALOG := preload("res://soundtrack_catalog.gd")
 const SOUNDTRACK_PLAYLISTS := CATALOG.PLAYLISTS
 const MUSIC_FOLDER := "StudenTravel - музыка"
+const SOUNDTRACK_ARCHIVE := "StudenTravel-Music.zip"
+const INSTALLED_DIR := SOUNDTRACK_DIR + "/tracks"
 const DYNASTY_PATH := "res://dynasty.mp3"
 
 @export var playlists: Array[AudioStreamPlaylist] = []
@@ -21,6 +23,7 @@ var _music_queue := PackedStringArray()
 var _queue_index := 0
 var _downloading := false
 var _music_disabled := false
+var _paused_by_aurora := false
 var _firefighter_active := false
 var _previous_stream: AudioStream
 var _previous_file := ""
@@ -31,6 +34,17 @@ func _ready() -> void:
 	finished.connect(_advance_music_queue)
 	GameState.equipment_changed.connect(_update_firefighter_music)
 	GameState.raccoon_skin_changed.connect(_update_firefighter_music)
+
+
+func _notification(what: int) -> void:
+	# This player normally keeps playing through in-game menus.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("aurora_phone"):
+		if playing and not stream_paused:
+			_paused_by_aurora = true
+			stream_paused = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and _paused_by_aurora:
+		_paused_by_aurora = false
+		stream_paused = false
 
 
 func _update_firefighter_music() -> void:
@@ -87,10 +101,23 @@ func personal_tracks() -> PackedStringArray:
 	return tracks
 
 
+func find_soundtrack_archive() -> String:
+	var folders := [OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS), OS.get_system_dir(OS.SYSTEM_DIR_MUSIC), OS.get_executable_path().get_base_dir()]
+	for folder in folders:
+		if not folder.is_empty() and FileAccess.file_exists(folder.path_join(SOUNDTRACK_ARCHIVE)):
+			return folder.path_join(SOUNDTRACK_ARCHIVE)
+	return ""
+
+
+func source_filename(source: String) -> String:
+	return _android_display_name(source) if source.begins_with("content://") else source.get_file()
+
+
 func import_personal_track(source: String) -> Error:
-	var filename := source.get_file()
-	if source.begins_with("content://"):
-		filename = _android_display_name(source)
+	return import_audio_file(source, source_filename(source), false)
+
+
+func import_audio_file(source: String, filename: String, soundtrack: bool) -> Error:
 	var extension := filename.get_extension().to_lower()
 	if extension not in AUDIO_EXTENSIONS:
 		return ERR_FILE_UNRECOGNIZED
@@ -106,7 +133,34 @@ func import_personal_track(source: String) -> Error:
 	input_file.close()
 	if bytes.size() != length:
 		return ERR_FILE_CORRUPT
-	return _save_personal_track(filename, bytes)
+	return import_track_bytes(filename, bytes, soundtrack)
+
+
+func import_track_bytes(filename: String, bytes: PackedByteArray, soundtrack: bool) -> Error:
+	filename = filename.get_file()
+	if bytes.is_empty() or bytes.size() > MAX_TRACK_BYTES:
+		return ERR_FILE_CORRUPT
+	if not soundtrack:
+		return _save_personal_track(filename, bytes)
+	var extension := filename.get_extension().to_lower()
+	var basename := filename.get_basename().validate_filename()
+	for titles in SOUNDTRACK_PLAYLISTS.values():
+		for title in titles:
+			if _track_basename(title) != basename:
+				continue
+			if title == CATALOG.DYNASTY:
+				return ERR_ALREADY_EXISTS
+			var destination := INSTALLED_DIR.path_join(basename + "." + extension)
+			if FileAccess.file_exists(destination) and FileAccess.get_file_as_bytes(destination) == bytes:
+				return ERR_ALREADY_EXISTS
+			if _decode_track(bytes, extension) == null:
+				return ERR_FILE_CORRUPT
+			return _save_track(destination, bytes)
+	return ERR_FILE_UNRECOGNIZED
+
+
+func _track_basename(title: String) -> String:
+	return title.replace("/", "").validate_filename()
 
 
 func download_personal_track(url: String) -> Error:
@@ -195,6 +249,7 @@ func _local_music_files() -> Dictionary[String, String]:
 		var directory := OS.get_system_dir(location)
 		if not directory.is_empty():
 			folders.append(directory.path_join(MUSIC_FOLDER))
+	folders.append(INSTALLED_DIR)
 	var files: Dictionary[String, String] = {}
 	for folder in folders:
 		if not DirAccess.dir_exists_absolute(folder):
@@ -212,7 +267,7 @@ func soundtrack_tracks(playlist_name := "") -> Dictionary[String, String]:
 		if not playlist_name.is_empty() and genre != playlist_name:
 			continue
 		for title in SOUNDTRACK_PLAYLISTS[genre]:
-			var basename: String = title.replace("/", "").validate_filename()
+			var basename := _track_basename(title)
 			if title == CATALOG.DYNASTY:
 				tracks[title] = DYNASTY_PATH
 			elif files.has(basename):
