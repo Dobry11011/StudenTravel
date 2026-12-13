@@ -95,6 +95,10 @@ var _progress_label: Label
 var _displayed_percent := 0
 var _result_layer: CanvasLayer
 var _coins: Array[Sprite2D] = []
+var _wheel: Sprite2D
+var _wheel_caught := false
+var _wheel_at := 18
+var _wheel_notice := Label.new()
 var _collected := 0
 var _coin_label := Label.new()
 var _hint := Label.new()
@@ -162,6 +166,8 @@ func _physics_process(delta: float) -> void:
 	if _game_over:
 		return
 	_update_coins()
+	if GameState.errands.needed("wheel") and not _wheel_caught:
+		_update_wheel(delta, percent)
 	if player.position.x >= start_x + ROUTE_LENGTH:
 		_show_result(true)
 
@@ -240,6 +246,31 @@ func _add_coin(x: float, lane: float) -> void:
 	_coins.append(coin)
 
 
+func _update_wheel(delta: float, percent: int) -> void:
+	if not _wheel:
+		if percent < _wheel_at or _wheel_at > 80: return
+		_wheel = Sprite2D.new()
+		_wheel.texture = preload("res://quests/errand_art.gd").symbol("wheel")
+		var lane: float = {18: OUTER_LANES[1], 48: CENTER_LANE, 78: OUTER_LANES[0]}[_wheel_at]
+		_wheel.position = Vector2(player.position.x + 390, lane)
+		_wheel.scale = Vector2.ONE * 0.45
+		_wheel.z_index = 600
+		add_child(_wheel)
+		_wheel_notice.text = "Колесо на %s полосе!" % {18: "нижней", 48: "средней", 78: "верхней"}[_wheel_at]
+		_wheel_at += 30
+	_wheel.position.x -= 90.0 * delta
+	_wheel.rotation -= delta * 4.2
+	var feet := player.position + Vector2(-16, PLAYER_FEET_Y)
+	if feet.distance_to(_wheel.position) <= 29:
+		_wheel_caught = true
+		_wheel_notice.text = "Колесо у тебя! Донеси его до финиша."
+	elif _wheel.position.x < feet.x - 32:
+		_wheel_notice.text = "Впереди ещё одна попытка" if _wheel_at <= 80 else "Колесо укатилось. Вернись на мост ещё раз."
+	else:
+		return
+	_wheel.queue_free()
+	_wheel = null
+
 func _update_coins() -> void:
 	var feet := player.position + Vector2(-16.0, PLAYER_FEET_Y)
 	for i in range(_coins.size() - 1, -1, -1):
@@ -289,6 +320,11 @@ func _build_hud() -> void:
 	_coin_label.position = Vector2(24, 79)
 	_coin_label.text = "Монеты: 0"
 	hud.add_child(_with_shadow(_coin_label))
+	if GameState.errands.needed("wheel"):
+		_wheel_notice.position = Vector2(24, 108)
+		_wheel_notice.text = "Поймай колесо и дойди до финиша"
+		_wheel_notice.add_theme_color_override("font_color", Color("#ffd15f"))
+		hud.add_child(_with_shadow(_wheel_notice))
 	_hint.position = Vector2(24, 52)
 	_hint.add_theme_font_size_override("font_size", 17)
 	_hint.add_theme_color_override("font_color", Color("fff0c5"))
@@ -316,6 +352,8 @@ func _show_result(won: bool) -> void:
 	GameSettings.vibrate_result(won)
 	player_sprite.stop()
 	if won:
+		if _wheel_caught:
+			GameState.collect_errand("wheel")
 		GameState.money += _collected
 		GameState.complete_current_level()
 
@@ -345,6 +383,8 @@ func _show_result(won: bool) -> void:
 
 	var subtitle := Label.new()
 	subtitle.text = "Монеты за переход: +%d" % _collected if won else "Попробуй ещё раз и уворачивайся от машин."
+	if won and _wheel_caught:
+		subtitle.text += "\nКолесо получено · детали %d/3" % GameState.errands.parts.size()
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contents.add_child(subtitle)

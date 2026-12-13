@@ -40,10 +40,12 @@ func _populate(menu: PopupMenu) -> void:
 		menu.add_item("Вся музыка игры…", library_id)
 	var genre_id := library_id + 2
 	for genre in MusicPlayer.SOUNDTRACK_PLAYLISTS:
-		var genre_tracks: Dictionary[String, String] = MusicPlayer.soundtrack_tracks(genre)
+		var titles: Array = MusicPlayer.SOUNDTRACK_PLAYLISTS[genre]
+		if not titles.any(func(title: String) -> bool: return soundtrack.has(title)):
+			continue
 		menu.add_radio_check_item(genre + "…", genre_id)
 		menu.set_item_metadata(menu.item_count - 1, genre)
-		menu.set_item_checked(menu.item_count - 1, MusicPlayer.current_music_file in genre_tracks.values())
+		menu.set_item_checked(menu.item_count - 1, soundtrack.find_key(MusicPlayer.current_music_file) in titles)
 		genre_id += 1
 	menu.add_radio_check_item("Моя музыка…", library_id + 1)
 	menu.set_item_checked(menu.item_count - 1, MusicPlayer.current_music_file in MusicPlayer.personal_tracks())

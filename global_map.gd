@@ -67,16 +67,63 @@ func _ready() -> void:
 			level_label.position = Vector2(-level_label.size.x / 2.0, label_y).round()
 
 	update_markers()
+	if GameState.HOSTEL_ENTRANCE_LEVEL in GameState.completed_levels:
+		var replay := Button.new()
+		replay.text = "Смотреть финал"
+		replay.add_theme_font_size_override("font_size", 13)
+		replay.position = Vector2(910, 260)
+		replay.size = Vector2(220, 48)
+		replay.pressed.connect(func(): get_tree().change_scene_to_file(GameState.ENDING_SCENE))
+		$HUD.add_child(replay)
+	if not GameState.pending_equipment_names.is_empty():
+		unlock_hint.text = "В инвентаре — " + ", ".join(GameState.pending_equipment_names)
+		GameState.pending_equipment_names.clear()
+		unlock_hint.show()
 
 func _on_main_menu_button_pressed() -> void:
 	GameState.save_game()
 	get_tree().change_scene_to_file("res://main_menu.tscn")
+
+func _badge(node: Area2D) -> void:
+	var badge := node.get_node_or_null("QuestBadge") as Label
+	if not badge:
+		badge = Label.new()
+		badge.name = "QuestBadge"
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.z_index = 12
+		badge.position = Vector2(12, -22)
+		badge.size = Vector2(24, 24)
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		badge.add_theme_font_override("font", ThemeDB.fallback_font)
+		badge.add_theme_font_size_override("font_size", 17)
+		badge.add_theme_color_override("font_color", Color("#102338"))
+		node.add_child(badge)
+	badge.text = GameState.errands.badge(str(node.name), GameState) if GameState.is_level_unlocked(node.name) else ""
+	badge.visible = not badge.text.is_empty()
+	if badge.visible:
+		var dot := StyleBoxFlat.new()
+		dot.set_corner_radius_all(12)
+		dot.bg_color = {"!": Color("#ffd55f"), "?": Color("#75ceff"), "✓": Color("#65edab")}[badge.text]
+		dot.set_border_width_all(2)
+		dot.border_color = Color("#132135")
+		badge.add_theme_stylebox_override("normal", dot)
+
+func _garage() -> void:
+	var panel := preload("res://quests/quest_panel.tscn").instantiate()
+	add_child(panel)
+	panel.tree_exited.connect(update_markers, CONNECT_DEFERRED)
+	panel.errand_dialogue.garage(_replay_garage)
+
+func _replay_garage() -> void:
+	get_tree().change_scene_to_file(LEVEL_SCENES[GameState.GARAGES_LEVEL])
 
 func update_markers() -> void:
 	for level_node in levels.get_children():
 		if not level_node is Area2D:
 			continue
 
+		_badge(level_node)
 		var marker := level_node.get_node_or_null("StatusMarker") as Sprite2D
 		if marker == null:
 			continue
@@ -108,6 +155,9 @@ func _on_level_input_event(
 		return
 
 	if level_node.name == GameState.TRAINING_LEVEL or GameState.select_level(level_node.name):
+		if level_node.name == GameState.GARAGES_LEVEL and GameState.GARAGES_LEVEL in GameState.completed_levels:
+			_garage()
+			return
 		var path: String = LEVEL_SCENES[level_node.name]
 		GameState.arrival_marker = GameState.map_exits.get(path, "")
 		get_tree().change_scene_to_file(path)

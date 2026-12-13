@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=StudenTravel
+Icon=org.studentravel.StudenTravel
+Exec=org.studentravel.StudenTravel --main-pack /usr/share/org.studentravel.StudenTravel/org.studentravel.StudenTravel.pck --display-driver wayland --rendering-method gl_compatibility --rendering-driver opengl3_es
+X-Nemo-Application-Type=no-invoker
+Terminal=false
+Categories=Game;StrategyGame;
+
+[X-Application]
+OrganizationName=org.studentravel
+ApplicationName=StudenTravel
+Permissions=Audio;Internet;Music;Downloads
+
+[X-Aurora-Application]
+Orientation=Landscape
+IconMode=Scale

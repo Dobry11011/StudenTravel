@@ -15,7 +15,11 @@ const WORLD_FRAMES := {
 	&"walk_up": [16, 17, 18, 19, 20, 19, 18, 17],
 }
 # Icons occupy the first two rows, followed by three garment views and the helmet.
-static func item_icon(slot: String, index: int) -> AtlasTexture:
+static func item_icon(slot: String, index: int) -> Texture2D:
+	if slot == "armor" and index >= 10:
+		return GameState.ErrandArt.uniform(index, true)
+	if slot == "armor" and index == 9:
+		return GameState.QuestArt.jacket()
 	var icon := AtlasTexture.new()
 	icon.atlas = SHEET
 	icon.region = Rect2(index * TILE, (0 if slot == "armor" else 1) * TILE, TILE, TILE)
@@ -63,7 +67,6 @@ func _init(display: View = View.WORLD) -> void:
 func _create_outfit_material() -> void:
 	outfit_material = ShaderMaterial.new()
 	outfit_material.shader = preload("res://outfit.gdshader")
-	outfit_material.set_shader_parameter("fabric", preload("res://textures/Player/outfit_fabric.png"))
 	var pose_map := WALK_MAP
 	if view == View.BATTLE:
 		pose_map = COMBAT_MAP
@@ -104,7 +107,11 @@ func _refresh_outfit() -> void:
 	else:
 		if outfit_material == null:
 			_create_outfit_material()
-		outfit_material.set_shader_parameter("outfit", int(armor.sprite))
+		var fabric := GameState.QuestArt.fabric() if armor.sprite == 9 else preload("res://textures/Player/outfit_fabric.png")
+		if armor.sprite >= 10:
+			fabric = GameState.ErrandArt.uniform(armor.sprite, false)
+		outfit_material.set_shader_parameter("fabric", fabric)
+		outfit_material.set_shader_parameter("outfit", mini(9, int(armor.sprite)))
 		host.material = outfit_material
 		if host is AnimatedSprite2D:
 			_world_frame_changed()

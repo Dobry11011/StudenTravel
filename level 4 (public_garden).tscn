@@ -11,6 +11,8 @@
 [ext_resource type="Script" path="res://quests/notebook_bin.gd" id="notebook"]
 [ext_resource type="Script" path="res://shop_area.gd" id="shop_area"]
 
+[ext_resource type="PackedScene" path="res://quests/errand_pickup.tscn" id="pickup"]
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ic8x2"]
 size = Vector2(1117, 53)
 
@@ -121,3 +123,7 @@ player = NodePath("../Player")
 exit_zone = NodePath("../Exit 2")
 exit_hint = "Осмотри урны или нажми «Взаимодействовать», чтобы уйти."
 intro_hint = "В киосках можно покупать предметы для боёв. Подойди к киоску «Пресса» и нажми «Открыть магазин»."
+
+[node name="Pickup_pump" parent="." instance=ExtResource("pickup")]
+position = Vector2(914, 351)
+key = "pump"

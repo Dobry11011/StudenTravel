@@ -6,25 +6,68 @@ const PERSONAL_DIR := "user://personal_music"
 const SOUNDTRACK_DIR := "user://soundtrack"
 const AUDIO_EXTENSIONS := ["mp3", "ogg", "wav"]
 const MAX_TRACK_BYTES := 64 * 1024 * 1024
-const SOUNDTRACK_PLAYLISTS := preload("res://soundtrack_catalog.gd").PLAYLISTS
+const CATALOG := preload("res://soundtrack_catalog.gd")
+const SOUNDTRACK_PLAYLISTS := CATALOG.PLAYLISTS
+const MUSIC_FOLDER := "StudenTravel - музыка"
+const DYNASTY_PATH := "res://dynasty.mp3"
 
 @export var playlists: Array[AudioStreamPlaylist] = []
 # Map display titles to direct HTTPS audio URLs in playlist order.
 @export var soundtrack_downloads: Dictionary[String, String] = {}
 
+var startup_choice_made := false
 var current_music_file := ""
 var _music_queue := PackedStringArray()
 var _queue_index := 0
 var _downloading := false
+var _music_disabled := false
+var _firefighter_active := false
+var _previous_stream: AudioStream
+var _previous_file := ""
+var _previous_position := 0.0
 
 
 func _ready() -> void:
 	finished.connect(_advance_music_queue)
+	GameState.equipment_changed.connect(_update_firefighter_music)
+	GameState.raccoon_skin_changed.connect(_update_firefighter_music)
+
+
+func _update_firefighter_music() -> void:
+	var complete := (
+		GameState.active_equipment_set() == 1
+		and GameState.has_raccoon_companion()
+		and GameState.raccoon_skin == "firefighter"
+	)
+	if _music_disabled or complete == _firefighter_active:
+		return
+	_firefighter_active = complete
+	if complete:
+		if current_music_file == DYNASTY_PATH:
+			return
+		_previous_stream = stream
+		_previous_file = current_music_file
+		_previous_position = get_playback_position() if playing else 0.0
+		current_music_file = DYNASTY_PATH
+		stream = load(DYNASTY_PATH)
+		play()
+	elif _previous_stream != null:
+		current_music_file = _previous_file
+		stream = _previous_stream
+		_previous_stream = null
+		play(_previous_position)
+	elif current_music_file == DYNASTY_PATH and _music_queue.is_empty():
+		stop()
+		stream = null
+		current_music_file = ""
 
 
 func select_playlist(id: int) -> void:
 	if id < 0 or id > playlists.size():
 		return
+	_previous_stream = null
+	_music_disabled = id == 0
+	_firefighter_active = false
 	_music_queue.clear()
 	current_music_file = ""
 	if id == 0:
@@ -109,13 +152,26 @@ func _android_display_name(source: String) -> String:
 	return filename
 
 
+func _load_track(path: String) -> AudioStream:
+	if path == DYNASTY_PATH:
+		return load(DYNASTY_PATH)
+	if not FileAccess.file_exists(path):
+		return null
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() > MAX_TRACK_BYTES:
+		return null
+	return _decode_track(file.get_buffer(file.get_length()), path.get_extension().to_lower())
+
+
 func play_music_files(tracks: PackedStringArray, start_index := 0) -> bool:
 	for offset in tracks.size():
 		var index := posmod(start_index + offset, tracks.size())
 		var path := tracks[index]
-		var audio := _decode_track(FileAccess.get_file_as_bytes(path), path.get_extension())
+		var audio := _load_track(path)
 		if audio == null:
 			continue
+		_previous_stream = null
+		_music_disabled = false
 		_music_queue = tracks.duplicate()
 		_queue_index = index
 		current_music_file = path
@@ -126,15 +182,43 @@ func play_music_files(tracks: PackedStringArray, start_index := 0) -> bool:
 
 
 func _advance_music_queue() -> void:
+	if _firefighter_active and current_music_file == DYNASTY_PATH:
+		play()
+		return
 	if not _music_queue.is_empty() and not play_music_files(_music_queue, _queue_index + 1):
 		select_playlist(0)
 
 
+func _local_music_files() -> Dictionary[String, String]:
+	var folders := PackedStringArray([PERSONAL_DIR])
+	for location in [OS.SYSTEM_DIR_MUSIC, OS.SYSTEM_DIR_DOWNLOADS]:
+		var directory := OS.get_system_dir(location)
+		if not directory.is_empty():
+			folders.append(directory.path_join(MUSIC_FOLDER))
+	var files: Dictionary[String, String] = {}
+	for folder in folders:
+		if not DirAccess.dir_exists_absolute(folder):
+			continue
+		for filename in DirAccess.get_files_at(folder):
+			if filename.get_extension().to_lower() in AUDIO_EXTENSIONS:
+				files[filename.get_basename()] = folder.path_join(filename)
+	return files
+
+
 func soundtrack_tracks(playlist_name := "") -> Dictionary[String, String]:
+	var files := _local_music_files()
 	var tracks: Dictionary[String, String] = {}
-	var titles: Array = soundtrack_downloads.keys() if playlist_name.is_empty() else SOUNDTRACK_PLAYLISTS.get(playlist_name, [])
-	for title in titles:
-		if not soundtrack_downloads.has(title):
+	for genre in SOUNDTRACK_PLAYLISTS:
+		if not playlist_name.is_empty() and genre != playlist_name:
+			continue
+		for title in SOUNDTRACK_PLAYLISTS[genre]:
+			var basename: String = title.replace("/", "").validate_filename()
+			if title == CATALOG.DYNASTY:
+				tracks[title] = DYNASTY_PATH
+			elif files.has(basename):
+				tracks[title] = files[basename]
+	for title in soundtrack_downloads:
+		if tracks.has(title) or (not playlist_name.is_empty() and title not in SOUNDTRACK_PLAYLISTS.get(playlist_name, [])):
 			continue
 		var path := _soundtrack_path(soundtrack_downloads[title])
 		if FileAccess.file_exists(path):
@@ -142,17 +226,28 @@ func soundtrack_tracks(playlist_name := "") -> Dictionary[String, String]:
 	return tracks
 
 
+func pending_downloads(available: Dictionary[String, String]) -> PackedStringArray:
+	var urls := PackedStringArray()
+	for title in soundtrack_downloads:
+		if not available.has(title):
+			urls.append(soundtrack_downloads[title])
+	return urls
+
+
 func download_soundtrack() -> Error:
 	if _downloading:
 		return ERR_BUSY
 	if soundtrack_downloads.is_empty():
-		return ERR_DOES_NOT_EXIST
+		return OK
+	var urls := pending_downloads(soundtrack_tracks())
+	if urls.is_empty():
+		return OK
 	_downloading = true
 	var request := _create_audio_request()
 	var result := OK
 	var completed := 0
-	for url in soundtrack_downloads.values():
-		soundtrack_download_progress.emit(completed, soundtrack_downloads.size())
+	for url in urls:
+		soundtrack_download_progress.emit(completed, urls.size())
 		result = await _download_track(request, url)
 		if result != OK:
 			break

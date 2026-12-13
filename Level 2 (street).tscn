@@ -8,6 +8,8 @@
 [ext_resource type="PackedScene" path="res://walk_tutorial.tscn" id="walk_tutorial"]
 [ext_resource type="PackedScene" path="res://quests/quest_spot.tscn" id="quest_spot"]
 
+[ext_resource type="PackedScene" path="res://quests/errand_pickup.tscn" id="pickup"]
+
 [sub_resource type="AtlasTexture" id="PaintedPortrait"]
 atlas = ExtResource("1_tiort")
 region = Rect2(388, 225, 36, 60)
@@ -103,4 +105,20 @@ painted_portrait = SubResource("PaintedPortrait")
 player = NodePath("../Player")
 exit_zone = NodePath("../exit 3")
 exit_hint = "Нажми «Взаимодействовать», чтобы перейти на карту."
-intro_hint = "Мусорки можно обыскивать. Подойди к мусорке и нажми «Взаимодействовать»."
+intro_hint = "В мусорках можно найти монеты и броню. Подойди к мусорке и нажми «Взаимодействовать»."
+
+[node name="Pickup_west" parent="." instance=ExtResource("pickup")]
+position = Vector2(218, 222)
+key = "west"
+
+[node name="Pickup_stairs" parent="." instance=ExtResource("pickup")]
+position = Vector2(450, 226)
+key = "stairs"
+
+[node name="Pickup_east" parent="." instance=ExtResource("pickup")]
+position = Vector2(928, 226)
+key = "east"
+
+[node name="BellStudent" parent="." instance=ExtResource("quest_spot")]
+position = Vector2(796, 268)
+role = "bell"

@@ -4,7 +4,6 @@ signal playback_started
 
 var show_soundtrack := false
 var soundtrack_playlist := ""
-var play_button_text := "Включить"
 
 var _files := PackedStringArray()
 var _tracks := ItemList.new()
@@ -44,7 +43,7 @@ func _ready() -> void:
 		add_link.text = "Добавить по ссылке"
 		add_link.pressed.connect(_open_link_dialog)
 		buttons.add_child(add_link)
-	_play_button.text = play_button_text
+	_play_button.text = "Включить"
 	_play_button.pressed.connect(_play_selected)
 	buttons.add_child(_play_button)
 	_refresh_tracks()
@@ -60,9 +59,8 @@ func _refresh_tracks() -> void:
 	_files.clear()
 	if show_soundtrack:
 		var soundtrack: Dictionary[String, String] = MusicPlayer.soundtrack_tracks(soundtrack_playlist)
-		var titles: Array = MusicPlayer.SOUNDTRACK_PLAYLISTS.get(soundtrack_playlist, soundtrack.keys())
-		for track_title in titles:
-			_add_track(track_title, soundtrack.get(track_title, ""))
+		for track_title in soundtrack:
+			_add_track(track_title, soundtrack[track_title])
 	else:
 		for path in MusicPlayer.personal_tracks():
 			_add_track(path.get_file().get_basename(), path)
@@ -77,9 +75,6 @@ func _refresh_tracks() -> void:
 
 func _add_track(track_title: String, path: String) -> void:
 	var row := _tracks.add_item(track_title)
-	if path.is_empty():
-		_tracks.set_item_disabled(row, true)
-		return
 	_tracks.set_item_metadata(row, _files.size())
 	_files.append(path)
 

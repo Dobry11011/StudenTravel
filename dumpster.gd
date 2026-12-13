@@ -23,15 +23,18 @@ func interact() -> void:
 				hide_result.kill()
 			result_label.hide()
 			await body.play_dumpster_search(interaction_position())
-			var coins := GameState.search_dumpster(dumpster_id, coin_range)
-			result_label.text = "Монеты +%d" % coins if coins > 0 else "Пусто"
+			var loot := GameState.search_dumpster(dumpster_id, coin_range)
+			result_label.text = "Пусто" if loot.is_empty() else "Монеты +%d" % loot.coins
+			if loot.has("armor"):
+				result_label.text += "\n+ " + loot.armor
 			var above: bool = body.player_collider.global_position.y < interaction_position().y
-			result_label.position.y = 19.0 if above else -54.0
+			var height := maxf(34.0, result_label.get_minimum_size().y)
+			result_label.position.y = 19.0 if above else -20.0 - height
 			# Leave the bottom row of bins readable at the camera boundary.
 			if above:
 				var view_to_bin := get_global_transform_with_canvas().affine_inverse()
 				var bottom := (view_to_bin * get_viewport_rect().end).y
-				result_label.position.y = minf(result_label.position.y, bottom - result_label.get_minimum_size().y - 2.0)
+				result_label.position.y = minf(result_label.position.y, bottom - height - 2.0)
 			result_label.show()
 			hide_result = create_tween()
 			hide_result.tween_interval(4.0)

@@ -5,6 +5,7 @@ body{max-width:850px;margin:auto;padding:4vw;font:17px/1.6 system-ui;color:#172d
 </style>
 <header>STUDENTRAVEL / GODOT 4.7 / АВРОРА 5.2</header>
 <h1>Как перенести игру на ОС Аврора</h1>
+<aside><b>Для текущей версии StudenTravel на телефоне</b> используйте <a href="aurora/README.md">инструкцию в каталоге aurora</a>. Команда <code>pwsh -File .\aurora\build.ps1</code> собирает RPM для aarch64 и armv7hl. Пакет называется <code>org.studentravel.StudenTravel</code>. Сохраните регистр букв в каталоге сохранений. Ниже описан отдельный пример сборки на Linux с другим идентификатором приложения.</aside>
 <p>От папки с <code>project.godot</code> до подписанного RPM на телефоне. Инструкция рассчитана на команду, которая впервые работает с Авророй. Для другой игры на GDScript замените имена, путь к иконке и сценарии проверки.</p>
 <nav><a href="#start">Подготовка</a><a href="#sdk">SDK</a><a href="#game">Игра</a><a href="#build">Сборка</a><a href="#phone">Телефон</a><a href="#errors">Ошибки</a></nav>
 <h2 id="start">1. Разберитесь, что предстоит собрать</h2>

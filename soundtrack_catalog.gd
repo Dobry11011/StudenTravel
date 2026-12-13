@@ -1,6 +1,7 @@
 extends RefCounted
 
-# Use these display titles as keys in MusicPlayer.soundtrack_downloads.
+const DYNASTY := "VILLIAN, madk1d — ДИНАСТИЯ"
+
 const PLAYLISTS := {
 	"Дворовый хип-хоп": [
 		"LIKO — В радости и в горе",
@@ -28,7 +29,7 @@ const PLAYLISTS := {
 		"VELIAL SQUAD, Boulevard Depo — 42O",
 		"BATO, Hugo Loud — Мастер",
 		"пороксердца — Терапия",
-		"VILLIAN, madk1d — ДИНАСТИЯ",
+		DYNASTY,
 		"КлоуКома — Секс по-питерски",
 		"madk1d, паранойя — цена",
 		"BUSHIDO ZHO, Джон Гарик, ENTYPE, FEDUK — Мои клиенты",

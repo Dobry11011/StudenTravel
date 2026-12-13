@@ -1,7 +1,7 @@
 extends "res://interaction_area.gd"
 
 const QuestPanel := preload("res://quests/quest_panel.tscn")
-@export_enum("student", "isaev", "freshman", "kitchen", "stage") var role := "student"
+@export_enum("student", "isaev", "freshman", "vendor", "bell") var role := "student"
 @export var existing_actor := false
 @export var painted_portrait: Texture2D
 var speaker := ""
@@ -10,11 +10,20 @@ func _ready() -> void:
 	super._ready()
 	$Actor.visible = not existing_actor
 	$Tag.hide()
-	if role in ["stage", "kitchen"]:
-		$Actor.scale.y = 0.77
-		$Actor.position.y = -22
-		$Actor.self_modulate = Color(1.18, 1.09, 0.96)
 	match role:
+		"vendor":
+			speaker = "Продавец"
+			$Actor.frame = 4
+			$Tag.text = "Продавец · газета"
+			if GameState.errands.paper == "": $Tag.show()
+		"bell":
+			speaker = "Студент"
+			$Actor.frame = 3
+			$Tag.text = "Студент · звонок"
+			if not GameState.errands.needed("bell"):
+				queue_free()
+			else:
+				$Tag.show()
 		"student":
 			speaker = "Даня"
 			$Actor.frame = 2
@@ -28,17 +37,6 @@ func _ready() -> void:
 			$Actor.self_modulate = Color(1.5, 1.42, 1.35)
 			$Actor.frame = 1
 			$Tag.text = speaker
-		"kitchen":
-			speaker = "Даня" if GameState.lab_stage == "returned" else "Преподаватель на пересдаче"
-			$Actor.frame = 2
-			$Tag.text = "Свои на кухне" if GameState.lab_stage == "returned" else "Пересдача"
-			if GameState.lab_stage == "kept":
-				$Actor.frame = 4
-			if GameState.lab_stage not in ["kept", "returned"]:
-				queue_free()
-		"stage":
-			speaker = "Исаев"
-			$Tag.text = "Танцпол"
 
 func _on_interaction_body_entered(body: Node2D) -> void:
 	super._on_interaction_body_entered(body)
@@ -47,6 +45,8 @@ func _on_interaction_body_entered(body: Node2D) -> void:
 
 func _on_interaction_body_exited(body: Node2D) -> void:
 	super._on_interaction_body_exited(body)
+	if role == "bell" or (role == "vendor" and GameState.errands.paper == ""):
+		return
 	if body.has_method("remove_interaction_target"):
 		$Tag.hide()
 
@@ -58,6 +58,12 @@ func interact() -> void:
 		panel.set_actor_portrait(speaker, $Actor)
 	get_tree().current_scene.add_child(panel)
 	panel.start(role)
+	if role == "bell":
+		panel.tree_exited.connect(_check_bell)
+
+func _check_bell() -> void:
+	if not GameState.errands.needed("bell"):
+		queue_free()
 
 func interaction_prompt() -> String:
 	return "Поговорить"

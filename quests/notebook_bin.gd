@@ -29,8 +29,9 @@ func _stop_guide() -> void:
 func _after_search() -> void:
 	if GameState.lab_stage != "asked":
 		return
+	var helped := guiding
 	_stop_guide()
 	set_physics_process(false)
 	var panel := QuestPanel.instantiate()
 	get_tree().current_scene.add_child(panel)
-	panel.start("notebook")
+	panel.lab_notebook(helped)

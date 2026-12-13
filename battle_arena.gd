@@ -1,5 +1,8 @@
 extends Node2D
 
+signal wall_impact
+signal item_used(item_id: String)
+
 const BattleUnit := preload("res://battle_unit.gd")
 const STANDARD_GRID_SCALE := Vector2(1.6387, 0.9258)
 
@@ -7,14 +10,12 @@ const STANDARD_GRID_SCALE := Vector2(1.6387, 0.9258)
 @export var grid_scale := STANDARD_GRID_SCALE
 @export var cell_hitbox_size := Vector2(60, 60)
 @export var cell_visual_size := Vector2(60, 60)
-@export var use_template_layout := false
 @export var obstacles: Array[Vector2i] = []
 @export var reinforcement_threshold := 0
 @export var training_battle := false
 @export var encounter_id := ""
 @export var guest_raccoon := false
 @export var enemy_sheet: Texture2D = preload("res://textures/BattleArena/enemies/tracksuits.png")
-@export var cell_spacing := Vector2(64, 64)
 
 var selected_unit: Area2D
 var highlighted_cells: Array[Area2D] = []
@@ -79,8 +80,6 @@ func _ready() -> void:
 	var unit_scale := STANDARD_GRID_SCALE * (grid_scale.y / STANDARD_GRID_SCALE.y)
 	$Units.scale = unit_scale
 	$Units.y_sort_enabled = true
-	if use_template_layout:
-		normalize_from_templates()
 	if guest_raccoon or (not training_battle and GameState.has_raccoon_companion()):
 		defender.use_raccoon_appearance()
 	striker.show_hero_equipment()
@@ -98,37 +97,18 @@ func _ready() -> void:
 			cell.obstacle_texture = preload("res://textures/BattleArena/obstacles/striped_barrier.png")
 		cell.set_highlighted(false)
 
-	var appearances := range(enemy_sheet.get_width() / preload("res://battle_unit.gd").ENEMY_FRAME_SIZE.x)
+	var appearances := range(enemy_sheet.get_width() / BattleUnit.ENEMY_FRAME_SIZE.x)
 	appearances.shuffle()
 	var enemy_index := 0
 	for unit in units:
-		# Keep the selection and target overlays fitted to the actual tiles.
-		unit.selected_marker.scale *= grid_scale / unit_scale
-		unit.attack_marker.scale *= grid_scale / unit_scale
-		if unit.team == "enemy":
-			unit.set_enemy_appearance(enemy_sheet, appearances[enemy_index % appearances.size()])
-			enemy_index += 1
-		if not training_battle and unit.team == "enemy":
-			unit.max_hp = maxi(1, roundi(unit.max_hp * balance.hp))
-			unit.attack = maxi(1, roundi(unit.attack * balance.attack))
-		if not training_battle and unit == striker:
-			unit.max_hp = GameState.hero_max_hp(unit.max_hp)
-			unit.attack = GameState.hero_attack(unit.attack)
-			unit.defense = GameState.hero_defense()
-			unit.crit_percent = GameState.hero_crit_percent()
-			unit.crit_multiplier = GameState.hero_crit_multiplier()
-		elif not training_battle and unit.team == "player" and GameState.selected_slot == GameState.CREATOR_SLOT:
-			unit.max_hp = 999
-			unit.attack = 999
-		unit.hp = unit.max_hp
-		unit.update_stats_label()
+		prepare_unit(unit, appearances[enemy_index % appearances.size()])
+		enemy_index += int(unit.team == "enemy")
 		if unit.reinforcement:
 			reserves.append(unit)
 			unit.hide()
 			var gate := get_cell_by_position(unit.cell)
 			gate.entry = true
 			gate.set_highlighted(false)
-		align_unit_to_cell(unit)
 
 	retry_button.pressed.connect(_on_retry_pressed)
 	map_button.pressed.connect(_on_map_pressed)
@@ -171,6 +151,29 @@ func _ready() -> void:
 	update_item_buttons()
 	update_turn_label()
 
+func prepare_unit(unit: Area2D, appearance: int) -> void:
+	# Keep the selection and target overlays fitted to the actual tiles.
+	unit.selected_marker.scale *= grid_scale / $Units.scale
+	unit.attack_marker.scale *= grid_scale / $Units.scale
+	if unit.team == "enemy":
+		unit.set_enemy_appearance(enemy_sheet, appearance)
+		if not training_battle:
+			var balance: Dictionary = GameState.DIFFICULTIES[GameState.difficulty]
+			unit.max_hp = maxi(1, roundi(unit.max_hp * balance.hp))
+			unit.attack = maxi(1, roundi(unit.attack * balance.attack))
+	elif not training_battle and unit == striker:
+		unit.max_hp = GameState.hero_max_hp(unit.max_hp)
+		unit.attack = GameState.hero_attack(unit.attack)
+		unit.defense = GameState.hero_defense()
+		unit.crit_percent = GameState.hero_crit_percent()
+		unit.crit_multiplier = GameState.hero_crit_multiplier()
+	elif not training_battle and unit.team == "player" and GameState.selected_slot == GameState.CREATOR_SLOT:
+		unit.max_hp = 999
+		unit.attack = 999
+	unit.hp = unit.max_hp
+	unit.update_stats_label()
+	align_unit_to_cell(unit)
+
 func align_unit_to_cell(unit: Area2D) -> void:
 	var cell := get_cell_by_position(unit.cell)
 	if cell != null:
@@ -190,46 +193,6 @@ func neighbor_positions(origin: Vector2i) -> Array[Vector2i]:
 				neighbors.append(pos)
 	neighbors_by_position[origin] = neighbors
 	return neighbors
-
-func normalize_from_templates() -> void:
-	var cell_template := $Cells.get_node_or_null("Cell07") as Area2D
-	var unit_template := $Units.get_node_or_null("Player1") as Area2D
-	if cell_template == null or unit_template == null:
-		return
-
-	for cell in cells:
-		var offset: Vector2i = cell.grid_position - cell_template.grid_position
-		cell.position = cell_template.position + Vector2(
-			offset.x * cell_spacing.x,
-			offset.y * cell_spacing.y
-		)
-		cell.rotation = cell_template.rotation
-		cell.scale = Vector2(0.9, 0.9)
-		cell.z_index = cell_template.z_index
-		cell.modulate = cell_template.modulate
-		copy_template_children(cell_template, cell)
-
-	for unit in units:
-		unit.rotation = unit_template.rotation
-		unit.scale = unit_template.scale
-		unit.z_index = unit_template.z_index
-		unit.modulate = unit_template.modulate
-		copy_template_children(unit_template, unit)
-
-func copy_template_children(template_node: Node, target_node: Node) -> void:
-	for template_child in template_node.get_children():
-		var target_child := target_node.get_node_or_null(NodePath(template_child.name))
-		if target_child == null:
-			continue
-		if target_child is Node2D:
-			var template_node2d := template_child as Node2D
-			var target_node2d := target_child as Node2D
-			target_node2d.position = template_node2d.position
-			target_node2d.rotation = template_node2d.rotation
-			target_node2d.scale = template_node2d.scale
-			target_node2d.z_index = template_node2d.z_index
-			target_node2d.modulate = template_node2d.modulate
-			target_node2d.visible = template_node2d.visible
 
 func board_open() -> bool:
 	return current_turn == Turn.PLAYER and not resolving_strike and not battle_finished and not menu_panel.visible and not items_drawer.visible
@@ -292,6 +255,9 @@ func _on_cell_pressed(cell: Area2D) -> void:
 		return
 	var actor := selected_unit
 	place_unit(actor, cell.grid_position)
+	check_battle_result()
+	if battle_finished:
+		return
 	if mode == "retreat":
 		finish_action(actor)
 	else:
@@ -403,6 +369,7 @@ func resolve_attack(target: Area2D) -> void:
 		await actor.play_strike(target, "push")
 		if cell == null or cell.obstacle:
 			deal_damage(target, 12)
+			wall_impact.emit()
 		else:
 			target.play_hit()
 			place_unit(target, destination)
@@ -497,12 +464,7 @@ func end_player_turn() -> void:
 	if battle_finished:
 		return
 	if reserves.size() > 0 and living_enemies() <= reinforcement_threshold:
-		for enemy in reserves:
-			var gate := get_cell_by_position(enemy.cell)
-			gate.entry = false
-			gate.set_highlighted(false)
-			enemy.show()
-		reserves.clear()
+		deploy_reserves()
 	current_turn = Turn.PLAYER
 	player_action_count = 0
 	menu_button.disabled = false
@@ -523,6 +485,14 @@ func end_player_turn() -> void:
 	update_item_buttons()
 	update_turn_label()
 
+func deploy_reserves() -> void:
+	for enemy in reserves:
+		var gate := get_cell_by_position(enemy.cell)
+		gate.entry = false
+		gate.set_highlighted(false)
+		enemy.show()
+	reserves.clear()
+
 func run_enemy_turn(enemy: Area2D) -> void:
 	if enemy.stunned_turns > 0:
 		enemy.stunned_turns -= 1
@@ -540,21 +510,7 @@ func run_enemy_turn(enemy: Area2D) -> void:
 	if prepare_windup(enemy, target):
 		return
 	if adjacent_target != null:
-		enemy.set_attackable(true)
-		await get_tree().create_timer(0.25, false).timeout
-		enemy.set_attackable(false)
-		if battle_finished:
-			return
-		var damage: int = enemy.attack
-		if intercept_with_cover(adjacent_target):
-			adjacent_target = defender
-			damage = ceili(damage / 2.0)
-		adjacent_target.face_unit(enemy)
-		await enemy.play_strike(adjacent_target, "attack")
-		damage = deal_damage(adjacent_target, damage)
-		instruction_label.text = "Противник наносит %d урона" % damage
-		check_battle_result()
-		await get_tree().create_timer(0.45, false).timeout
+		await attack_player(enemy, adjacent_target)
 		return
 
 	var next_cell := choose_best_move_cell(enemy, target)
@@ -564,6 +520,23 @@ func run_enemy_turn(enemy: Area2D) -> void:
 		instruction_label.text = "%s перемещается" % enemy.name
 		prepare_windup(enemy, target)
 	await get_tree().create_timer(0.35, false).timeout
+
+func attack_player(enemy: Area2D, target: Area2D) -> void:
+	enemy.set_attackable(true)
+	await get_tree().create_timer(0.25, false).timeout
+	enemy.set_attackable(false)
+	if battle_finished:
+		return
+	var damage: int = enemy.attack
+	if intercept_with_cover(target):
+		target = defender
+		damage = ceili(damage / 2.0)
+	target.face_unit(enemy)
+	await enemy.play_strike(target, "attack")
+	damage = deal_damage(target, damage)
+	instruction_label.text = "Противник наносит %d урона" % damage
+	check_battle_result()
+	await get_tree().create_timer(0.45, false).timeout
 
 func intercept_with_cover(target: Area2D) -> bool:
 	if target == striker and defender.guarding and defender.hp > 0 and is_adjacent(defender.cell, striker.cell):
@@ -666,7 +639,11 @@ func get_target_score(enemy: Area2D, target: Area2D) -> float:
 	return distance * 10.0 + target.hp * 0.25 - target.attack * 0.5
 
 func choose_best_move_cell(enemy: Area2D, target: Area2D) -> Area2D:
-	var destination: Vector2i = target.cell
+	return find_next_move(enemy, target.cell, true)
+
+func find_next_move(enemy: Area2D, destination: Vector2i, stop_adjacent: bool) -> Area2D:
+	if enemy.cell == destination or (stop_adjacent and is_adjacent(enemy.cell, destination)):
+		return null
 	var frontier: Array[Vector2i] = []
 	var first_step := {enemy.cell: null}
 	for cell in cells:
@@ -689,7 +666,7 @@ func choose_best_move_cell(enemy: Area2D, target: Area2D) -> Area2D:
 		var origin := frontier[index]
 		index += 1
 		var step: Area2D = first_step[origin]
-		if is_adjacent(origin, destination):
+		if origin == destination or (stop_adjacent and is_adjacent(origin, destination)):
 			return step
 		for pos in neighbor_positions(origin):
 			if not first_step.has(pos):
@@ -863,6 +840,7 @@ func use_item(target: Area2D) -> void:
 		"adrenaline":
 			target.actions_left += 1
 			target.used_adrenaline = true
+	item_used.emit(id)
 	target.update_stats_label()
 	update_item_buttons()
 	update_turn_label()
@@ -1002,5 +980,5 @@ func update_turn_label() -> void:
 			return
 		if unit.enemy_style == BattleUnit.EnemyStyle.DRUMMER:
 			instruction_label.text += "\nБосс · Барабанщик"
-	if not reserves.is_empty():
+	if reinforcement_threshold >= 0 and not reserves.is_empty():
 		instruction_label.text += "\nЯнтарные клетки · вход подкрепления"

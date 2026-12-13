@@ -11,6 +11,7 @@ const BATTLE_COMPONENT_SCENES := [
 	"res://battle_unit.tscn",
 ]
 
+var journal_button := Button.new()
 var open_button: Button
 var root := Control.new()
 var wallet: PanelContainer
@@ -56,6 +57,14 @@ func _ready() -> void:
 	header.offset_right = -12
 	header.offset_bottom = 56
 
+	journal_button.text = "Задания"
+	journal_button.custom_minimum_size.x = 130
+	journal_button.hide()
+	header.add_child(journal_button)
+	journal_button.pressed.connect(func() -> void:
+		if not get_tree().paused:
+			get_tree().current_scene.add_child(preload("res://quests/journal.gd").new())
+	)
 	open_button = Button.new()
 	open_button.text = "Инвентарь"
 	open_button.custom_minimum_size.x = 180
@@ -227,11 +236,12 @@ func _on_scene_changed() -> void:
 	var scene := tree.current_scene
 	wallet.visible = (
 		scene != null
-		and scene.scene_file_path not in ["res://main_menu.tscn", "res://level 6 (bridge).tscn"]
+		and scene.scene_file_path not in ["res://main_menu.tscn", "res://level 6 (bridge).tscn", GameState.ENDING_SCENE]
 		and not tree.has_group("battle_arena")
 		and scene.scene_file_path not in BATTLE_COMPONENT_SCENES
 	)
 	open_button.visible = wallet.visible
+	journal_button.visible = wallet.visible
 
 
 func _update_balance(amount: int) -> void:
@@ -258,6 +268,7 @@ func _open() -> void:
 	description.text = "Выбери предмет или удерживай экипировку, чтобы увидеть характеристики."
 	details.scroll_vertical = 0
 
+	journal_button.hide()
 	open_button.hide()
 	overlay.show()
 	set_process_input(true)
@@ -275,6 +286,7 @@ func _close() -> void:
 	if paused_by_inventory:
 		get_tree().paused = false
 		paused_by_inventory = false
+	journal_button.show()
 	open_button.show()
 	open_button.grab_focus()
 
@@ -353,6 +365,10 @@ func _set_gear_text(button: Button, slot: String, id: String) -> void:
 	button.text = item.name
 	if slot == "armor":
 		button.tooltip_text = "+%d HP, +%d к защите" % [item.hp, item.defense]
+		if id == "vest":
+			button.tooltip_text += ", +10% монет из урн"
+		if item.has("crit_percent"):
+			button.tooltip_text += ", +%d п. п. к шансу крита" % item.crit_percent
 	else:
 		button.tooltip_text = "+%d к атаке, шанс крита %d%%, урон ×%s" % [item.attack, item.crit_percent, str(item.crit_multiplier).replace(".", ",")]
 	if item.has("set"):
@@ -403,7 +419,11 @@ func _open_equipment_list(slot: String) -> void:
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(rows)
+	var locked: Array[String] = []
 	for id in [""] + GameState.EQUIPMENT[slot].keys():
+		if id != "" and not GameState.is_equipment_unlocked(slot, id):
+			locked.append(id)
+			continue
 		var button := _gear_button(slot, id)
 		button.pressed.connect(_select_equipment.bind(slot, id, button))
 		rows.add_child(button)
@@ -412,7 +432,33 @@ func _open_equipment_list(slot: String) -> void:
 			button.add_theme_color_override("font_focus_color", Color("#ffce80"))
 			button.grab_focus()
 			scroll.ensure_control_visible.call_deferred(button)
-	description.text = "Удерживай предмет, чтобы посмотреть характеристики. Нажми один раз, чтобы выбрать."
+	for id in locked:
+		rows.add_child(_locked_gear_button(slot, id))
+	if locked.size() == GameState.EQUIPMENT[slot].size():
+		description.text = "Проходи локации, чтобы открыть экипировку. Броню также можно найти в урнах."
+	else:
+		description.text = "Удерживай предмет, чтобы посмотреть характеристики. Нажми один раз, чтобы выбрать."
+	details.scroll_vertical = 0
+
+
+func _locked_gear_button(slot: String, id: String) -> Button:
+	var item: Dictionary = GameState.EQUIPMENT[slot][id]
+	var location: String = preload("res://global_map.gd").LEVEL_LABELS.get(item.get("level", ""), "")
+	var hint := "Урны · " + location if item.has("bin") else "За прохождение · " + location
+	if id == "vest":
+		hint = "Выбрана другая награда" if GameState.errands.paper in GameState.Errands.PRESS else "Газета завтрашнего дня · исправить выпуск"
+	if id == "coat":
+		hint = "Выбрана другая награда" if GameState.errands.bike in GameState.Errands.GARAGE else "Легендарный велосипед · выбрать куртку"
+	if id == GameState.DANCE_REWARD:
+		hint = "Повтори танец Исаева · %d/%d" % [GameState.dance_wins, GameState.DANCE_GOAL]
+	if id == GameState.LAB_REWARD and GameState.lab_stage != "kept":
+		hint = "Мост или помощь Дане"
+	var button := _gear_button(slot, id)
+	button.disabled = true
+	button.add_theme_color_override("font_disabled_color", Color("#b4b4bf"))
+	button.text = item.name + "\n" + hint
+	button.tooltip_text = button.text
+	return button
 
 
 func _select_equipment(slot: String, id: String, button: Button) -> void:
@@ -445,6 +491,8 @@ func _refresh_skin() -> void:
 	if not joined:
 		raccoon_portrait.texture = null
 		return
+	for index in skin_slot.item_count:
+		skin_slot.set_item_disabled(index, not GameState.skin_available(skin_slot.get_item_metadata(index)))
 	skin_slot.select(GameState.RACCOON_SKINS.keys().find(GameState.raccoon_skin))
 	raccoon_portrait.texture = GameState.raccoon_portrait_texture()
 	raccoon_portrait.self_modulate = GameState.raccoon_tint()
@@ -457,6 +505,10 @@ func _update_character_stats() -> void:
 	character_stats.text += "\nШанс крита: %d%%\nКрит. урон: ×%s" % [
 		GameState.hero_crit_percent(), str(GameState.hero_crit_multiplier()).replace(".", ",")
 	]
+	if GameState.lab_stage == "kept":
+		character_stats.text += "\nШпаргалка отличника\n+10 п. п. к шансу крита"
+	if GameState.errands.bike == "bike":
+		character_stats.text += "\nВелосипед · +25% скорости"
 	var active_set := GameState.active_equipment_set()
 	if active_set > 0:
 		character_stats.text += "\nКомплект %d\n%s" % [active_set, _set_bonus_text(active_set)]

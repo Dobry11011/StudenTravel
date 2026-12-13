@@ -13,16 +13,16 @@ config_version=5
 config/name="StudenTravel"
 run/main_scene="uid://bgyowlku82lf6"
 config/features=PackedStringArray("4.7", "Mobile")
-boot_splash/image="res://textures/MainMenu/BootSplash.png"
 boot_splash/stretch_mode=4
+boot_splash/image="res://textures/MainMenu/BootSplash.png"
 config/icon="res://textures/studentravel_icon.png"
 config/use_custom_user_dir.auroraos=true
 config/custom_user_dir_name.auroraos="org.studentravel/StudenTravel"
 run/max_fps.aurora_emulator=60
+run/max_fps.aurora_phone=60
 
 [autoload]
 
-GlobalGameManager="*uid://hb565xs01kxe"
 GameState="*uid://d25qcagjr37sa"
 Inventory="*res://inventory.gd"
 GameSettings="*res://game_settings.gd"
@@ -33,6 +33,9 @@ MusicPlayer="*res://music_player.tscn"
 window/size/window_width_override=1152
 window/size/window_height_override=648
 window/stretch/mode="canvas_items"
+window/size/mode.aurora_phone=3
+window/handheld/orientation.aurora_phone=0
+window/stretch/aspect.aurora_phone="keep"
 window/vsync/vsync_mode.aurora_emulator=0
 window/main_scene=""
 
@@ -43,6 +46,8 @@ theme/custom="res://pixel_theme.tres"
 [input_devices]
 
 pointing/emulate_touch_from_mouse=true
+pointing/emulate_touch_from_mouse.aurora_phone=false
+pointing/emulate_mouse_from_touch.aurora_phone=true
 
 [physics]
 
@@ -53,3 +58,4 @@ pointing/emulate_touch_from_mouse=true
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+renderer/rendering_method.aurora_phone="gl_compatibility"

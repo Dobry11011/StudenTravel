@@ -124,7 +124,7 @@ func _physics_process(_delta):
 	if direction == Vector2.ZERO:
 		direction = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if direction != Vector2.ZERO:
-		velocity = direction * SPEED
+		velocity = direction * SPEED * (1.25 if GameState.errands.bike == "bike" else 1.0)
 		choose_animation(direction)
 	else:
 		velocity = velocity.move_toward(Vector2.ZERO, SPEED)

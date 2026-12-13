@@ -7,7 +7,8 @@ signal equipment_changed
 const RACCOON_SKINS := {
 	"default": "Обычный", "gold": "Золотистый", "firefighter": "Пожарный",
 	"skeleton": "Скелет", "red_panda": "Красная панда",
-	"tracksuit": "Гопник", "shark": "Акула",
+	"tracksuit": "Гопник", "shark": "Акула", "disco": "Дискотечный енот",
+	"reporter": "Енот-корреспондент", "cyclist": "Енот-велосипедист",
 }
 # Opaque height of the first pose in each walk row and the battle READY pose.
 # The sheets share cell sizes, but the artwork has different padding.
@@ -21,20 +22,34 @@ const RACCOON_HEIGHTS := {
 }
 
 func raccoon_size_factor(row: int) -> float:
-	var heights: Array = RACCOON_HEIGHTS.get(raccoon_skin, RACCOON_HEIGHTS.default)
+	var heights: Array = RACCOON_HEIGHTS.get("tracksuit" if raccoon_skin in ["disco", "reporter", "cyclist"] else raccoon_skin, RACCOON_HEIGHTS.default)
 	return float(RACCOON_HEIGHTS.default[row]) / heights[row]
 
 var _raccoon_textures: Dictionary[String, Texture2D] = {}
+func skin_available(id: String) -> bool:
+	if selected_slot == CREATOR_SLOT:
+		return RACCOON_SKINS.has(id)
+	match id:
+		"disco": return disco_unlocked
+		"reporter": return errands.paper == "reporter"
+		"cyclist": return errands.bike in errands.GARAGE and errands.with_pet
+	return RACCOON_SKINS.has(id)
+
 var raccoon_skin := "default":
 	set(value):
-		raccoon_skin = value if RACCOON_SKINS.has(value) else "default"
+		raccoon_skin = value if skin_available(value) else "default"
 		_raccoon_textures.clear()
 		raccoon_skin_changed.emit()
 
 func raccoon_texture(sheet: String) -> Texture2D:
 	if not _raccoon_textures.has(sheet):
-		var folder := "" if raccoon_skin in ["default", "gold"] else raccoon_skin + "/"
+		var skin := "tracksuit" if raccoon_skin in ["disco", "reporter", "cyclist"] else raccoon_skin
+		var folder := "" if skin in ["default", "gold"] else skin + "/"
 		_raccoon_textures[sheet] = load("res://textures/raccoon/" + folder + sheet + ".png")
+		if raccoon_skin == "disco" and sheet != "petting":
+			_raccoon_textures[sheet] = QuestArt.disco(_raccoon_textures[sheet])
+		if raccoon_skin in ["reporter", "cyclist"] and sheet != "petting":
+			_raccoon_textures[sheet] = ErrandArt.costume(raccoon_skin, sheet)
 	return _raccoon_textures[sheet]
 
 func raccoon_tint() -> Color:
@@ -60,7 +75,7 @@ func petting_texture() -> Texture2D:
 		return raccoon_texture("petting")
 	if _raccoon_textures.has("strokes"):
 		return _raccoon_textures.strokes
-	var pair := raccoon_texture("petting").get_image()
+	var pair := raccoon_texture("petting").get_image().duplicate() as Image
 	pair.convert(Image.FORMAT_RGBA8)
 	var walk := raccoon_texture("walk").get_image()
 	walk.convert(Image.FORMAT_RGBA8)
@@ -103,6 +118,7 @@ const DIFFICULTIES := [
 const TRAINING_LEVEL := "training"
 const COURTYARD_LEVEL := "Courtyard"
 const HOSTEL_ENTRANCE_LEVEL := "Вход в общагу"
+const ENDING_SCENE := "res://ending/home.tscn"
 const FIRST_BATTLE_LEVEL := "Level 3"
 const DUEL_LEVEL := "Level 7"
 const NIGHT_STREET_LEVEL := "NightStreet"
@@ -150,29 +166,39 @@ const BATTLE_ITEMS := {
 
 var item_counts: Dictionary[String, int] = {}
 var equipped: Dictionary[String, String] = {}
+var pending_equipment_names: Array[String] = []
+const ErrandArt := preload("res://quests/errand_art.gd")
+const QuestArt := preload("res://quests/reward_art.gd")
+const DANCE_REWARD := "isaev"
+const DANCE_GOAL := 3
+const LAB_REWARD := "armor_4"
+# Для находок level указывает локацию урны, для остальных вещей — уровень, который нужно пройти.
 const EQUIPMENT := {
 	"armor": {
-		"armor_1": {"name": "Костюм пожарного", "sprite": 0, "hp": 8, "defense": 3, "set": 1},
-		"armor_2": {"name": "Спортивная толстовка", "sprite": 1, "hp": 12, "defense": 2, "set": 2},
-		"armor_3": {"name": "Деловой костюм", "sprite": 2, "hp": 13, "defense": 3, "set": 3},
-		"armor_4": {"name": "Худи ОмГТУ", "sprite": 3, "hp": 16, "defense": 2, "set": 4},
-		"jacket": {"name": "Полевая куртка", "sprite": 4, "hp": 15, "defense": 3},
-		"armor_6": {"name": "Серое худи", "sprite": 5, "hp": 20, "defense": 1},
-		"armor_7": {"name": "Джинсовка с мехом", "sprite": 6, "hp": 9, "defense": 4},
-		"armor_8": {"name": "Чёрный пуховик", "sprite": 7, "hp": 22, "defense": 0},
-		"armor_9": {"name": "Песочная парка", "sprite": 8, "hp": 12, "defense": 4},
+		"armor_6": {"name": "Серое худи", "sprite": 5, "hp": 20, "defense": 1, "level": "Level 2 ( no fight )", "bin": "street_west"},
+		"armor_2": {"name": "Спортивная толстовка", "sprite": 1, "hp": 12, "defense": 2, "set": 2, "level": TRAINING_LEVEL},
+		"armor_3": {"name": "Деловой костюм", "sprite": 2, "hp": 13, "defense": 3, "set": 3, "level": FIRST_BATTLE_LEVEL},
+		"jacket": {"name": "Полевая куртка", "sprite": 4, "hp": 15, "defense": 3, "level": "Level 4 ( no fight )", "bin": "garden_gazebo"},
+		"armor_7": {"name": "Джинсовка с мехом", "sprite": 6, "hp": 9, "defense": 4, "level": "Level 4 ( no fight )", "bin": "garden_southwest"},
+		"armor_4": {"name": "Худи ОмГТУ", "sprite": 3, "hp": 16, "defense": 2, "set": 4, "level": "Level 6 ( no fight )"},
+		"armor_1": {"name": "Костюм пожарного", "sprite": 0, "hp": 8, "defense": 3, "set": 1, "level": DUEL_LEVEL},
+		"armor_8": {"name": "Чёрный пуховик", "sprite": 7, "hp": 22, "defense": 0, "level": NIGHT_STREET_LEVEL, "bin": "night_street_west_garages"},
+		"vest": {"name": "Жилетка журналиста", "sprite": 10, "hp": 18, "defense": 3},
+		"coat": {"name": "Куртка механика", "sprite": 11, "hp": 25, "defense": 4},
+		DANCE_REWARD: {"name": "Олимпийка Исаева", "sprite": 9, "hp": 15, "defense": 3, "crit_percent": 5},
+		"armor_9": {"name": "Песочная парка", "sprite": 8, "hp": 12, "defense": 4, "level": NIGHT_STREET_LEVEL, "bin": "night_street_east_noticeboard"},
 	},
 	"weapon": {
-		"weapon_1": {"name": "Огнетушитель", "sprite": 0, "attack": 4, "crit_percent": 12, "crit_multiplier": 1.5, "set": 1},
-		"weapon_2": {"name": "Пакет семечек", "sprite": 1, "attack": 3, "crit_percent": 18, "crit_multiplier": 1.5, "set": 2},
-		"weapon_3": {"name": "Ведомость с печатью", "sprite": 2, "attack": 2, "crit_percent": 15, "crit_multiplier": 1.5, "set": 3},
-		"weapon_4": {"name": "Зачётка ОмГТУ", "sprite": 3, "attack": 3, "crit_percent": 15, "crit_multiplier": 1.5, "set": 4},
-		"bat": {"name": "Студенческий билет", "sprite": 4, "attack": 4, "crit_percent": 20, "crit_multiplier": 1.5},
-		"weapon_6": {"name": "Учебник C++", "sprite": 5, "attack": 6, "crit_percent": 5, "crit_multiplier": 1.6},
-		"weapon_7": {"name": "Нож", "sprite": 6, "attack": 2, "crit_percent": 24, "crit_multiplier": 1.6},
-		"weapon_8": {"name": "Кошелёк", "sprite": 7, "attack": 5, "crit_percent": 10, "crit_multiplier": 1.6},
-		"weapon_9": {"name": "Ноутбук", "sprite": 8, "attack": 1, "crit_percent": 15, "crit_multiplier": 2},
-		"weapon_10": {"name": "РГР по ЦГ", "sprite": 9, "attack": 3, "crit_percent": 25, "crit_multiplier": 1.4},
+		"weapon_2": {"name": "Пакет семечек", "sprite": 1, "attack": 3, "crit_percent": 18, "crit_multiplier": 1.5, "set": 2, "level": "Level 2 ( no fight )"},
+		"weapon_10": {"name": "РГР по ЦГ", "sprite": 9, "attack": 3, "crit_percent": 25, "crit_multiplier": 1.4, "level": TRAINING_LEVEL},
+		"weapon_3": {"name": "Ведомость с печатью", "sprite": 2, "attack": 2, "crit_percent": 15, "crit_multiplier": 1.5, "set": 3, "level": FIRST_BATTLE_LEVEL},
+		"weapon_4": {"name": "Зачётка ОмГТУ", "sprite": 3, "attack": 3, "crit_percent": 15, "crit_multiplier": 1.5, "set": 4, "level": "Level 4 ( no fight )"},
+		"bat": {"name": "Студенческий билет", "sprite": 4, "attack": 4, "crit_percent": 20, "crit_multiplier": 1.5, "level": "Level 5"},
+		"weapon_7": {"name": "Нож", "sprite": 6, "attack": 2, "crit_percent": 24, "crit_multiplier": 1.6, "level": "Level 6 ( no fight )"},
+		"weapon_1": {"name": "Огнетушитель", "sprite": 0, "attack": 4, "crit_percent": 12, "crit_multiplier": 1.5, "set": 1, "level": DUEL_LEVEL},
+		"weapon_6": {"name": "Учебник C++", "sprite": 5, "attack": 6, "crit_percent": 5, "crit_multiplier": 1.6, "level": COURTYARD_LEVEL},
+		"weapon_8": {"name": "Кошелёк", "sprite": 7, "attack": 5, "crit_percent": 10, "crit_multiplier": 1.6, "level": NIGHT_STREET_LEVEL},
+		"weapon_9": {"name": "Ноутбук", "sprite": 8, "attack": 1, "crit_percent": 15, "crit_multiplier": 2, "level": GARAGES_LEVEL},
 	},
 }
 const SET_BONUSES := {
@@ -185,9 +211,11 @@ const SET_BONUSES := {
 var map_exits: Dictionary[String, String] = {}
 var arrival_marker := ""
 var searched_dumpsters: Array[String] = []
+const Errands := preload("res://quests/errands.gd")
+var errands := Errands.new()
 var lab_stage := ""
-var dance_steps: Array[int] = []
-var dance_matched := false
+var dance_wins := 0
+var disco_unlocked := false
 var money := 0:
 	set(value):
 		if money != value:
@@ -258,6 +286,7 @@ func start_new_game(slot: int, difficulty_id: int) -> void:
 	resume_scene = MAP_SCENE if slot == CREATOR_SLOT else INTRO_SCENES[0]
 	raccoon_skin = "default"
 	equipped.clear()
+	pending_equipment_names.clear()
 	equipment_changed.emit()
 	raccoon_joined = false
 	selected_slot = slot
@@ -280,6 +309,7 @@ func load_slot(slot: int) -> void:
 	resume_scene = MAP_SCENE
 	raccoon_skin = "default"
 	equipped.clear()
+	pending_equipment_names.clear()
 	raccoon_joined = false
 	selected_slot = clampi(slot, 1, CREATOR_SLOT)
 	current_level_name = LEVEL_ORDER[0]
@@ -299,35 +329,96 @@ func load_slot(slot: int) -> void:
 	load_game(path)
 	equipment_changed.emit()
 
-func _reset_quests() -> void:
-	lab_stage = ""
-	dance_steps.clear()
-	dance_matched = false
-
-func set_lab_stage(stage: String) -> void:
-	lab_stage = stage
+func collect_errand(key: String) -> bool:
+	if not errands.collect(key, has_raccoon_companion()):
+		return false
 	save_game()
+	return true
+
+func claim_errand(press: bool, reward: String) -> bool:
+	if not errands.ready_for_reward(press):
+		return false
+	if press and reward in Errands.PRESS:
+		errands.paper = reward
+		if reward == "vest": money += 50
+		if reward == "cash": money += 120
+	elif not press and reward in Errands.GARAGE:
+		errands.bike = reward
+		if reward == "cash": money += 150
+	else:
+		return false
+	save_game()
+	return true
+
+func _reset_quests() -> void:
+	errands = Errands.new()
+	lab_stage = ""
+	dance_wins = 0
+	disco_unlocked = false
+
+func set_lab_stage(stage: String, guided := false) -> bool:
+	var allowed := {"": ["asked"], "asked": ["found"], "found": ["kept", "returned"]}
+	if stage not in allowed.get(lab_stage, []):
+		return false
+	lab_stage = stage
+	if stage == "returned":
+		money += 30
+	elif stage == "found" and guided and has_raccoon_companion():
+		money += 15
+	save_game()
+	return true
+
+func record_dance(matched: bool) -> String:
+	var reward := ""
+	if matched and dance_wins < DANCE_GOAL:
+		dance_wins += 1
+		if dance_wins == 1:
+			money += 35
+			reward = "coins"
+		elif dance_wins == DANCE_GOAL:
+			reward = DANCE_REWARD
+	elif not matched and has_raccoon_companion() and not disco_unlocked:
+		disco_unlocked = true
+		reward = "disco"
+	else:
+		return ""
+	save_game()
+	return reward
 
 func _load_quests(data: Dictionary) -> void:
+	if data.get("errands") is Dictionary:
+		errands = Errands.new()
+		errands.restore(data.errands)
 	var stage = data.get("lab", "")
 	if stage in ["asked", "found", "returned", "kept"]:
 		lab_stage = stage
-	var steps = data.get("dance", [])
-	if steps is Array and steps.size() == 3:
-		for step in steps:
-			if not (step is float or step is int) or step < 0 or step > 2 or int(step) != step:
-				break
-			dance_steps.append(int(step))
-		if dance_steps.size() != 3:
-			dance_steps.clear()
-	dance_matched = dance_steps.size() == 3 and data.get("matched") == true
+	var wins: Variant = data.get("wins", 0)
+	if wins is int or wins is float:
+		dance_wins = clampi(int(wins), 0, DANCE_GOAL)
+	disco_unlocked = data.get("disco") == true
+
+func is_equipment_unlocked(slot: String, id: String) -> bool:
+	if not EQUIPMENT.has(slot) or not EQUIPMENT[slot].has(id):
+		return false
+	if selected_slot == CREATOR_SLOT:
+		return true
+	var item: Dictionary = EQUIPMENT[slot][id]
+	if id == "vest": return errands.paper == id
+	if id == "coat": return errands.bike == id
+	if id == DANCE_REWARD:
+		return dance_wins >= DANCE_GOAL
+	if item.has("bin"):
+		return item.bin in searched_dumpsters
+	if id == LAB_REWARD and lab_stage == "returned":
+		return true
+	return item.level in completed_levels
 
 func equip(slot: String, id: String) -> void:
 	if not EQUIPMENT.has(slot):
 		return
 	if id.is_empty():
 		equipped.erase(slot)
-	elif EQUIPMENT[slot].has(id):
+	elif is_equipment_unlocked(slot, id):
 		equipped[slot] = id
 	else:
 		return
@@ -356,10 +447,10 @@ func hero_defense() -> int:
 	return equipment_stat("armor", "defense")
 
 func hero_crit_percent() -> int:
-	return equipment_stat("weapon", "crit_percent")
+	return equipment_stat("weapon", "crit_percent") + int(equipped_item("armor").get("crit_percent", 0)) + (10 if lab_stage == "kept" else 0)
 
 func hero_crit_multiplier() -> float:
-	return float(equipped_item("weapon").get("crit_multiplier", 1.0))
+	return float(equipped_item("weapon").get("crit_multiplier", 1.5 if hero_crit_percent() > 0 else 1.0))
 
 func buy_battle_item(item_id: String) -> bool:
 	if not BATTLE_ITEMS.has(item_id) or not item_counts.has(item_id):
@@ -373,14 +464,21 @@ func buy_battle_item(item_id: String) -> bool:
 	save_game()
 	return true
 
-func search_dumpster(dumpster_id: String, coin_range: Vector2i) -> int:
+func search_dumpster(dumpster_id: String, coin_range: Vector2i) -> Dictionary:
 	if dumpster_id.is_empty() or dumpster_id in searched_dumpsters:
-		return 0
+		return {}
+	var loot := {"coins": randi_range(coin_range.x, coin_range.y)}
+	if equipped.get("armor") == "vest":
+		loot.coins += roundi(loot.coins * 0.1)
+	for id in EQUIPMENT.armor:
+		var armor: Dictionary = EQUIPMENT.armor[id]
+		if armor.get("bin") == dumpster_id and not is_equipment_unlocked("armor", id):
+			loot.armor = armor.name
+			break
 	searched_dumpsters.append(dumpster_id)
-	var coins := randi_range(coin_range.x, coin_range.y)
-	money += coins
+	money += loot.coins
 	save_game()
-	return coins
+	return loot
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -418,6 +516,11 @@ func complete_level(level_name_on_map: String, next_level_name_on_map: String = 
 		raccoon_joined = true
 	var coins := 0
 	if not level_name_on_map in completed_levels:
+		for slot in EQUIPMENT:
+			for id in EQUIPMENT[slot]:
+				var item: Dictionary = EQUIPMENT[slot][id]
+				if item.get("level") == level_name_on_map and not item.has("bin") and not is_equipment_unlocked(slot, id):
+					pending_equipment_names.append(item.name)
 		completed_levels.append(level_name_on_map)
 		coins = VICTORY_COINS.get(level_name_on_map, 0)
 		money += coins
@@ -451,7 +554,7 @@ func save_game() -> void:
 		"money": money,
 		"searched_dumpsters": searched_dumpsters,
 		"map_exits": map_exits,
-		"quests": {"lab": lab_stage, "dance": dance_steps, "matched": dance_matched},
+		"quests": {"errands": errands.snapshot(), "lab": lab_stage, "wins": dance_wins, "disco": disco_unlocked},
 		"difficulty": difficulty,
 	}
 	var written := save_file.store_string(JSON.stringify(save_data))
@@ -488,15 +591,18 @@ func load_game(path: String) -> void:
 
 	var saved_money: Variant = save_data.get("money", 0)
 	equipped.clear()
-	var saved_equipment: Variant = save_data.get("equipped", {})
 	raccoon_skin = str(save_data.get("raccoon_skin", "default"))
-	if saved_equipment is Dictionary:
-		for slot in EQUIPMENT:
-			var id: Variant = saved_equipment.get(slot)
-			if id is String and EQUIPMENT[slot].has(id):
-				equipped[slot] = id
 	if saved_money is int or saved_money is float:
 		money = maxi(int(saved_money), 0)
+	# Legacy saves contain the final decision and only the last dance.
+	if quests is Dictionary and not quests.has("wins"):
+		if lab_stage == "returned":
+			money += 30
+		if quests.get("matched") == true:
+			dance_wins = 1
+			money += 35
+		elif quests.get("dance") is Array and quests.dance.size() == 3 and save_data.get("raccoon_joined") == true:
+			disco_unlocked = true
 	var exits = save_data.get("map_exits", {})
 	if exits is Dictionary:
 		for location in exits:
@@ -551,5 +657,13 @@ func load_game(path: String) -> void:
 		unlocked_levels.erase(GARAGES_LEVEL)
 		if current_level_name == GARAGES_LEVEL:
 			current_level_name = DUEL_LEVEL
+
+	# Проверяем старую экипировку только после загрузки уровней, квестов и обысканных урн.
+	var saved_equipment: Variant = save_data.get("equipped", {})
+	if saved_equipment is Dictionary:
+		for slot in EQUIPMENT:
+			var id: Variant = saved_equipment.get(slot)
+			if id is String and is_equipment_unlocked(slot, id):
+				equipped[slot] = id
 
 	has_saved_progress = true
